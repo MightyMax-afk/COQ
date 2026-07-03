@@ -486,9 +486,10 @@ function placeFire(x,y){
 
 function playerRangedFire(target,count){
   const col=G.player.pyroClass?"#ff6a00":"#6fe4ff";
+  const spr=G.player.pyroClass?"firebolt":(G.player.classId==="scout"?"arrow":"missile");
   for(let i=0;i<count;i++){
     if(!target.alive) break;
-    traceShot(G.player.x,G.player.y,target.x,target.y,col);
+    traceShot(G.player.x,G.player.y,target.x,target.y,col,spr);
     attack(G.player,target,true);
   }
   // Pyromancer: the impact leaves a burning tile on the target square
@@ -752,11 +753,11 @@ function monstersTurn(){
 // don't let monsters stand on the merchant
 function occupied(x,y){ return G.merchant && G.merchant.x===x && G.merchant.y===y; }
 // record the tiles a projectile crosses, for a one-frame visual
-function traceShot(x1,y1,x2,y2,col){
+function traceShot(x1,y1,x2,y2,col,sprite){
   let dx=Math.abs(x2-x1),dy=Math.abs(y2-y1),sx=x1<x2?1:-1,sy=y1<y2?1:-1,err=dx-dy,x=x1,y=y1;
   while(!(x===x2&&y===y2)){
     const e2=2*err; if(e2>-dy){err-=dy;x+=sx;} if(e2<dx){err+=dx;y+=sy;}
-    if(!(x===x2&&y===y2)) G.shots.push({x,y,col});
+    if(!(x===x2&&y===y2)) G.shots.push({x,y,col,sprite});
   }
 }
 
