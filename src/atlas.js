@@ -17,6 +17,7 @@ import * as C64 from './art/creatures64.js';
 import { SPRITES64 as Heroes64 } from './art/heroes64.js';
 import * as BossArt from './art/bosses.js';
 import * as ItemsFx from './art/items-fx.js';
+import * as Ranged from './art/ranged-classes.js';
 
 export { PAL };
 
@@ -51,6 +52,11 @@ export const SPRITE_LINES = {
   player_knight:Heroes64.hero64_knight_v1, player_rogue:Heroes64.hero64_rogue_v1,
   // class Act II upgrades — swapped in once everAct2 is set (mirrors the Wanderer's v2 swap)
   player_knight_v2:Heroes64.hero64_knight_v2, player_rogue_v2:Heroes64.hero64_rogue_v2,
+  // ranged classes — Act I look + Act II ornate upgrade
+  player_scout:Ranged.HERO64_SCOUT_V1,           player_scout_v2:Ranged.HERO64_SCOUT_V2,
+  player_arcanist:Ranged.HERO64_ARCANIST_V1,     player_arcanist_v2:Ranged.HERO64_ARCANIST_V2,
+  player_pyromancer:Ranged.HERO64_PYROMANCER_V1, player_pyromancer_v2:Ranged.HERO64_PYROMANCER_V2,
+  player_spellblade:Ranged.HERO64_SPELLBLADE_V1, player_spellblade_v2:Ranged.HERO64_SPELLBLADE_V2,
   // 64×64 animated creature refresh — base archetypes (C64.*.frames = [frame0,frame1,...]).
   rat:C64.RAT.frames, goblin:C64.GOBLIN.frames, archer:C64.ARCHER.frames, orc:C64.ORC.frames, troll:C64.TROLL.frames, mage:C64.MAGE.frames, mimic:C64.MIMIC.frames,
   // Act II elite variants — now wired to the 64×64 _ELITE art.
@@ -73,7 +79,10 @@ export const SPRITE_LINES = {
   boss_marrow:ART.SP_BOSS_MARROW, boss_volthus:ART.SP_BOSS_VOLTHUS, boss_erevhal:ART.SP_BOSS_EREVHAL,
   boss_hollowchoir:ART.SP_BOSS_HOLLOWCHOIR, boss_zarakhel:ART.SP_BOSS_ZARAKHEL,
   potion:ART.SP_POTION, gold:ART.SP_GOLD, weapon:ART.SP_WEAPON, weapon_knight:ART.SP_WEAPON_KNIGHT, weapon_rogue:ART.SP_WEAPON_ROGUE, armor:ART.SP_ARMOR, helm:ART.SP_HELM, shield:ART.SP_SHIELD, charm:ART.SP_CHARM,
-  arrow:ART.SP_ARROW,
+  arrow:Ranged.SP_ARROW2,          // refreshed Scout arrow
+  missile:Ranged.SP_MISSILE,       // Arcanist / Spellblade bolt
+  firebolt:Ranged.SP_FIREBOLT,     // Pyromancer bolt
+  fire_tile:Ranged.TILE_FIRE_FRAMES, // burning ground, 2-frame flicker
   poison:ART.SP_POISON, burn:ART.SP_BURN, bleed:ART.SP_BLEED, regen:ART.SP_REGEN, weaken:ART.SP_WEAKEN,
 };
 
@@ -92,6 +101,9 @@ for(const [base, src] of [["armor",ART.SP_ARMOR],["helm",ART.SP_HELM],["shield",
 // which sprites have the idle bob (procedural-render only; PNG sheets animate via frames)
 export const SPRITE_ANIM = {
   player:1, player_v2:1, player_knight:1, player_rogue:1, player_knight_v2:1, player_rogue_v2:1, rat:1, goblin:1, archer:1, orc:1, troll:1, mage:1, mimic:1, merchant:1,
+  player_scout:1, player_scout_v2:1, player_arcanist:1, player_arcanist_v2:1,
+  player_pyromancer:1, player_pyromancer_v2:1, player_spellblade:1, player_spellblade_v2:1,
+  fire_tile:1,
   rat_v2:1, goblin_v2:1, archer_v2:1, orc_v2:1, troll_v2:1, mage_v2:1, mimic_v2:1,
   wraith:1, hound:1, spitter:1, glasshusk:1, cinderling:1, brine:1, boneknight:1,
   boss_ratking:1, boss_warlord:1, boss_widow:1, boss_dragon:1,
@@ -139,7 +151,7 @@ export const CATEGORIES = [
   { key:'npc',       label:'NPCs / Objects',  match:id => ['chest','merchant'].includes(id) },
   { key:'bosses',    label:'Bosses',          match:id => id.startsWith('boss_') },
   { key:'items',     label:'Items',           match:id => ['potion','gold','weapon','weapon_knight','weapon_rogue','armor','armor_kn','armor_rg','helm','helm_kn','helm_rg','shield','shield_kn','shield_rg','charm','arrow'].includes(id) },
-  { key:'fx',        label:'Status FX',       match:id => ['poison','burn','bleed','regen','weaken'].includes(id) },
+  { key:'fx',        label:'Status FX',       match:id => ['poison','burn','bleed','regen','weaken','missile','firebolt','fire_tile'].includes(id) },
 ];
 
 export function categoryOf(id){

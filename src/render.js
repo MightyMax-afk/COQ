@@ -277,7 +277,7 @@ export function render(){
     if(GFX.on) drawStatusIcon(m);
   } }
   // Persistent fire tiles (Pyromancer) — drawn before shots so projectiles render on top
-  if(G.fireTiles){ for(const f of G.fireTiles){ if(G.visible[f.y]&&G.visible[f.y][f.x]) glyph(f.x,f.y,"▲","#ff6a00",true,"burn"); } }
+  if(G.fireTiles){ for(const f of G.fireTiles){ if(G.visible[f.y]&&G.visible[f.y][f.x]) glyph(f.x,f.y,"▲","#ff6a00",true,"fire_tile"); } }
   for(const s of G.shots){ if(G.visible[s.y]&&G.visible[s.y][s.x]) glyph(s.x,s.y,"•",s.col,true,s.sprite||"arrow"); }
   // Player art: a chosen class shows its own look; otherwise the Wanderer uses
   // v2 (geared) once you've ever set foot in Act II and the original cyan @ before.
@@ -286,6 +286,8 @@ export function render(){
   let playerSpr = inAct2 ? "player_v2" : "player";
   if(G.player && G.player.classId==="knight") playerSpr = inAct2 ? "player_knight_v2" : "player_knight";
   else if(G.player && G.player.classId==="rogue") playerSpr = inAct2 ? "player_rogue_v2" : "player_rogue";
+  else if(G.player && ["scout","arcanist","pyromancer","spellblade"].includes(G.player.classId))
+    playerSpr = inAct2 ? `player_${G.player.classId}_v2` : `player_${G.player.classId}`;
   glyph(G.player.x,G.player.y,"@",COL.player,true,playerSpr);
   if(GFX.on) drawStatusIcon(G.player);
 
