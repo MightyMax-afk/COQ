@@ -213,7 +213,7 @@
       }
     }
     body {
-      background: #090a10 url("crypt.webp") center center/cover no-repeat;
+      background: #090a10 center center/cover no-repeat;
     }
     #help,
     #stats,
@@ -229,6 +229,80 @@
         letter-spacing: 0;
       }
     }
+    #map {
+      position: absolute;
+      right: 12px;
+      top: 68px;
+      width: min(20vw, 190px);
+      background: #090912ca;
+      border: 1px solid #c0966266;
+    }
+    #menu {
+      position: absolute;
+      left: 16px;
+      top: 110px;
+    }
+    #zone {
+      display: block;
+      pointer-events: auto;
+      font: 14px system-ui;
+      color: #fff;
+      background: #15151e;
+      border: 1px solid tan;
+      padding: 10px;
+      width: 100%;
+      margin: 10px 0;
+    }
+    #intro {
+      overflow: auto;
+      pointer-events: auto;
+      touch-action: pan-y;
+    }
+    #card {
+      touch-action: pan-y;
+    }
+    #boss {
+      font-size: 11px;
+    }
+    @media (max-height: 500px) {
+      #intro {
+        padding: 12px 4vw;
+      }
+      #card {
+        max-width: 55vw;
+      }
+      h1 {
+        font-size: 27px;
+        margin: 5px 0;
+      }
+      p {
+        margin: 5px 0;
+      }
+      #map {
+        width: 125px;
+      }
+      #start,
+      #reroll,
+      #zone {
+        padding: 7px;
+        margin: 3px 0;
+      }
+    }
+    @media (max-width: 600px) {
+      #map {
+        width: 110px;
+      }
+      #menu {
+        top: 100px;
+      }
+      #boss {
+        font-size: 9px;
+      }
+      #card {
+        background: #070b18d9;
+        padding: 14px;
+      }
+    }
   </style>
   <div id="ui" hidden>
     <div id="stats">
@@ -237,10 +311,9 @@
       <span data-t="Endurance|Stamina"></span> <span id="stt"></span>
       <div class="bar"><div class="fill" id="st"></div></div>
     </div>
-    <div id="boss">
-      <span data-t="Gardien des cryptes|Crypt guardian"></span>
-      <div class="bar"><div class="fill" id="ehp"></div></div>
-    </div>
+    <div id="boss"></div>
+    <canvas id="map" width="200" height="120"></canvas
+    ><button id="menu">☰</button>
     <div id="help"></div>
     <div id="pad"><div id="nub"></div></div>
     <div id="actions">
@@ -255,13 +328,16 @@
       <b>Caves of Qlaude &nbsp; / &nbsp; 3D</b>
       <h1></h1>
       <p></p>
-      <button id="start"></button>
+      <select id="zone"></select
+      ><button id="reroll" data-t="Nouveau plan|New layout"></button
+      ><br /><button id="start"></button>
     </div>
   </div>
   <nav>
     <button lang="fr" aria-label="Français">FR</button
     ><button lang="en" aria-label="English">EN</button>
   </nav>
+  <script src="world.js"></script>
   <script type="importmap">
     {
       "imports": {
@@ -271,296 +347,369 @@
   </script>
   <script type="module">
     import * as T from "three";
-    const scene = new T.Scene();
-    scene.background = new T.Color(0x111923);
-    scene.fog = new T.Fog(0x111923, 17, 36);
-    const cam = new T.OrthographicCamera(-10, 10, 7, -7, 0.1, 100);
-    cam.position.set(10, 13, 10);
-    cam.lookAt(0, 0, 0);
-    const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
-    renderer.setSize(innerWidth, innerHeight);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = T.PCFSoftShadowMap;
-    renderer.outputColorSpace = T.SRGBColorSpace;
-    document.body.appendChild(renderer.domElement);
-    scene.add(new T.HemisphereLight(0xa9b9ce, 0x292019, 2));
-    const sun = new T.DirectionalLight(0xffd9aa, 3);
-    sun.position.set(-6, 13, 7);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    scene.add(sun);
-    const mat = (c, r = 0.8, m = 0) =>
-      new T.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
-    const stone = mat(0x44454b),
-      tile = mat(0x383b40),
-      steel = mat(0x9aa8b3, 0.3, 0.7),
-      gold = mat(0xc29a5a, 0.4, 0.5),
-      leather = mat(0x405064),
-      bone = mat(0xd2c6ac),
-      dark = mat(0x191b20),
-      red = mat(0x873b39);
-    function cube(p, w, h, d, m, x, y, z) {
-      let o = new T.Mesh(new T.BoxGeometry(w, h, d), m);
+    const {
+      G,
+      genLevel,
+      saveLevel,
+      biomeFor,
+      entSpriteId,
+      SPRITE_LINES,
+      PAL,
+      los,
+    } = COQ;
+    Object.assign(G, { player: { isPlayer: true }, logLines: [] });
+    const scene = new T.Scene(),
+      cam = new T.OrthographicCamera(-7, 7, 4, -4, 0.1, 100),
+      renderer = new T.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+    document.body.append(renderer.domElement);
+    const colors = [
+      0xffad52, 0x86d8ff, 0x45ffc4, 0xff4819, 0x44e1ff, 0xff782e, 0xb8fc66,
+      0xbd89ff,
+    ];
+    const names = [
+      "Salles du donjon",
+      "Crypte des os",
+      "Cavernes humides",
+      "Profondeurs infernales",
+      "Reliquaire englouti",
+      "Terres de cendres",
+      "Pourriture verdoyante",
+      "Citadelle des étoiles",
+    ];
+    let terrain,
+      units,
+      hero,
+      bi,
+      exit,
+      arrival,
+      torch,
+      arc,
+      parry = 0,
+      lastTile = "",
+      loot,
+      seed;
+    const sky = new T.HemisphereLight(0xc8d8ff, 0x64516d, 1.28),
+      sun = new T.DirectionalLight(0xffe5ba, 1.4),
+      light = new T.PointLight(0xffbc64, 7, 5);
+    sun.position.set(3, 8, -4);
+    scene.add(sky, sun, light);
+    const textures = new Map(),
+      square = new T.PlaneGeometry(1, 1),
+      box = new T.BoxGeometry(),
+      cone = new T.ConeGeometry(0.5, 1, 7),
+      circle = new T.CircleGeometry(0.5, 20),
+      loopGeo = new T.RingGeometry(0.94, 1, 48);
+    function art(id, frame = 0) {
+      let rows = SPRITE_LINES[id];
+      if (Array.isArray(rows[0])) rows = rows[frame % rows.length];
+      if (textures.has(rows)) return textures.get(rows);
+      let c = document.createElement("canvas");
+      c.width = c.height = rows.length;
+      let ctx = c.getContext("2d");
+      rows.forEach((line, y) => {
+        for (let x = 0; x < line.length; x++)
+          if (PAL[line[x]]) {
+            ctx.fillStyle = PAL[line[x]];
+            ctx.fillRect(x, y, 1, 1);
+          }
+      });
+      let tex = new T.CanvasTexture(c);
+      tex.colorSpace = T.SRGBColorSpace;
+      tex.magFilter = T.NearestFilter;
+      textures.set(rows, tex);
+      return tex;
+    }
+    function mesh(geo, mat, x, y, z, w = 1, h = 1, d = 1) {
+      let o = new T.Mesh(geo, mat);
       o.position.set(x, y, z);
-      o.castShadow = true;
-      o.receiveShadow = true;
-      p.add(o);
+      o.scale.set(w, h, d);
+      terrain.add(o);
       return o;
     }
-    function ball(p, r, m, x, y, z, sx = 1, sy = 1, sz = 1) {
-      let o = new T.Mesh(new T.SphereGeometry(r, 12, 10), m);
-      o.position.set(x, y, z);
-      o.scale.set(sx, sy, sz);
-      o.castShadow = true;
-      p.add(o);
-      return o;
-    }
-    scene.fog = null;
-    scene.background.set(0x080b17);
-    sun.color.set(0xb9d7ff);
-    sun.intensity = 2;
-    scene.children[0].intensity = 1.25;
-    Object.assign(sun.shadow.camera, {
-      left: -9,
-      right: 9,
-      top: 9,
-      bottom: -9,
-    });
-    sun.shadow.camera.updateProjectionMatrix();
-    sun.shadow.normalBias = 0.025;
-    const group = (parent, x = 0, y = 0, z = 0) => {
-      let o = new T.Group();
-      parent.add(o);
-      o.position.set(x, y, z);
-      return o;
-    };
-    function taper(parent, x, y, z, a, b, h, m, n = 8) {
-      let o = new T.Mesh(new T.CylinderGeometry(a, b, h, n), m);
-      o.position.set(x, y, z);
-      o.castShadow = o.receiveShadow = true;
-      parent.add(o);
-      return o;
-    }
-    const glow = (c) => new T.MeshBasicMaterial({ color: c }),
-      ice = glow(0x64ffff),
-      fire = glow(0xffcb62),
-      ruby = glow(0xff4033),
-      blue = mat(0x13697f),
-      cloth = mat(0x86112d);
-
-    function ring(parent, r, w, m, y) {
-      let o = new T.Mesh(new T.RingGeometry(r - w, r, 96), m);
-      o.rotation.x = -Math.PI / 2;
-      o.position.y = y;
-      parent.add(o);
-      return o;
-    }
-    scene.background = null;
-    sun.position.set(-5, 9, -9);
-    sun.intensity = 3.2;
-    steel.color.set(0x8993a1);
-    gold.color.set(0xb49059);
-    blue.color.set(0x293342);
-    cloth.color.set(0x481922);
-    const ground = new T.Mesh(
-      new T.PlaneGeometry(40, 40),
-      new T.ShadowMaterial({ opacity: 0.68 }),
-    );
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
-    const mist = document.createElement("canvas");
-    mist.width = mist.height = 128;
-    const brush = mist.getContext("2d"),
-      grad = brush.createRadialGradient(64, 64, 0, 64, 64, 64);
-    grad.addColorStop(0, "white");
-    grad.addColorStop(1, "rgba(255,255,255,0)");
-    brush.fillStyle = grad;
-    brush.fillRect(0, 0, 128, 128);
-    const soft = new T.CanvasTexture(mist);
-    function haze(parent, color, size, y, opacity) {
-      const o = new T.Mesh(
-        new T.PlaneGeometry(size, size),
+    function flat(geo, color, x, z, size, opacity = 1) {
+      let o = mesh(
+        geo,
         new T.MeshBasicMaterial({
-          map: soft,
           color,
           transparent: true,
           opacity,
           depthWrite: false,
-          blending: color ? T.AdditiveBlending : T.NormalBlending,
+          side: T.DoubleSide,
         }),
+        x,
+        0.025,
+        z,
+        size,
+        size,
       );
       o.rotation.x = -Math.PI / 2;
-      o.position.y = y;
-      parent.add(o);
       return o;
     }
-    const ash = Array.from({ length: 100 }, (_, i) => {
-      let o = ball(
-        scene,
-        0.008 + Math.random() * 0.013,
-        i % 3 ? fire : ice,
-        Math.random() * 16 - 8,
-        0,
-        Math.random() * 16 - 8,
-      );
-      o.castShadow = false;
-      return o;
-    });
-
-    function fighter(boss) {
-      let g = group(scene),
-        b = group(g),
-        legs = [],
-        arms = [],
-        m = boss ? bone : steel,
-        trim = boss ? cloth : blue;
-      taper(b, 0, 0.88, 0, 0.29, 0.44, 0.45, trim);
-      taper(b, 0, 1.3, 0, 0.46, 0.29, 0.58, boss ? dark : m);
-      taper(b, 0, 1.06, 0, 0.38, 0.37, 0.12, gold);
-      cube(b, 0.68, 1.16, 0.08, trim, 0, 1.08, -0.37).rotation.x = 0.18;
-      for (let s of [-1, 1]) {
-        let l = group(b, s * 0.21, 0.78, 0);
-        legs.push(l);
-        taper(l, 0, -0.31, 0, 0.14, 0.12, 0.66, m);
-        cube(l, 0.27, 0.24, 0.4, dark, 0, -0.64, 0.06);
-        let a = group(b, s * 0.51, 1.48, 0);
-        arms.push(a);
-        taper(a, 0, -0.3, 0, 0.14, 0.115, 0.64, m);
-        ball(a, 0.25, boss ? dark : blue, 0, 0, 0, 1, 0.86, 1);
-        taper(a, 0, -0.08, 0, 0.25, 0.26, 0.08, gold);
-        ball(a, 0.15, dark, 0, -0.59, 0);
-        if (boss) {
-          taper(b, s * 0.32, 2.21, 0, 0.01, 0.15, 0.65, gold).rotation.z =
-            -s * 0.5;
-          for (let j = 0; j < 3; j++)
-            cube(
-              b,
-              0.32,
-              0.068,
-              0.13,
-              bone,
-              s * 0.19,
-              1.48 - j * 0.14,
-              0.32,
-            ).rotation.z = 0.24 * s;
-        }
-      }
-      ball(b, 0.31, m, 0, 1.93, 0, 1, 1.09, 1);
-      cube(b, 0.55, 0.19, 0.15, dark, 0, 1.94, 0.27);
-      for (let s of [-1, 1])
-        cube(
-          b,
-          0.153,
-          0.053,
-          0.09,
-          boss ? ruby : ice,
-          s * 0.14,
-          1.94,
-          0.32,
-        ).rotation.z = s * 0.2;
-      if (boss) {
-        for (let i = -2; i <= 2; i++)
-          cube(b, 0.061, 0.14, 0.13, bone, i * 0.076, 1.74, 0.29);
-      } else {
-        cube(b, 0.08, 0.48, 0.1, gold, 0, 1.99, 0.36);
-        ball(b, 0.17, cloth, 0, 2.36, -0.13, 0.35, 0.8, 1.6);
-      }
-      let sword = group(arms[0], 0, -0.6, 0);
-      cube(sword, 0.5, 0.09, 0.12, gold, 0, 0, 0.23);
-      cube(sword, 0.15, 0.08, 1.07, m, 0, 0, 0.8);
-      cube(sword, 0.035, 0.09, 1, boss ? ruby : ice, 0, 0, 0.78);
-      taper(sword, 0, 0, 1.45, 0, 0.11, 0.26, m, 4).rotation.x = 1.57;
-      let shield = group(arms[1], 0, -0.51, 0.26);
-      if (!boss) {
-        for (let i = 0; i < 3; i++)
-          taper(
-            shield,
-            0,
-            0,
-            i * 0.07,
-            [0.49, 0.42, 0.15][i],
-            [0.49, 0.42, 0.15][i],
-            0.09,
-            [gold, blue, gold][i],
-          ).rotation.x = 1.57;
-      } else g.scale.setScalar(1.19);
-      b.scale.set(0.77, 1.1, 0.8);
-      haze(g, 0, 2, 0.015, 0.95);
-      const pool = haze(g, boss ? 0x338be9 : 0xff6f19, 4.5, 0.01, 0.35);
-      const rim = new T.PointLight(boss ? 0x58caff : 0xff8832, 7, 4);
-      rim.position.set(-0.95, 2.4, 0.85);
-      g.add(rim);
-      for (let j = 0; j < 6; j++) {
-        taper(
-          b,
-          0,
-          0.96 - j * 0.074,
-          0,
-          0.34 + j * 0.026,
-          0.38 + j * 0.026,
-          0.095,
-          j === 0 ? gold : dark,
-          14,
-        );
-        for (let sign of [-1, 1]) {
-          let plate = group(b, sign * (0.44 + j * 0.05), 1.62 - j * 0.056, 0);
-          plate.rotation.z = -sign * 0.46;
-          taper(plate, 0, 0, 0, 0.19, 0.23, 0.13, j === 5 ? gold : steel);
-          if (boss && j % 2 === 0)
-            taper(plate, 0, 0.16, 0, 0, 0.072, 0.33, steel);
-        }
-      }
-      for (let j = -4; j <= 4; j++) {
-        let fold = taper(
-          b,
-          j * 0.103,
-          0.99,
-          -0.43,
-          0.067,
-          0.105,
-          1.25 + 0.14 * Math.cos(j * 4),
-          boss ? dark : cloth,
-        );
-        fold.rotation.x = 0.23;
-        fold.rotation.z = j * 0.05;
-      }
-      for (let side of [-1, 1]) {
-        for (let j = 0; j < 4; j++)
-          taper(
-            legs[side === 1 ? 1 : 0],
-            0,
-            -0.26 - j * 0.09,
-            0,
-            0.155,
-            0.14,
-            0.12,
-            j === 0 ? gold : steel,
-          );
-        taper(b, side * 0.26, 1.9, 0, 0.103, 0.062, 0.48, steel);
-      }
-      taper(b, 0, 2.14, 0, 0.28, 0.388, 0.23, steel, 16);
-      taper(b, 0, 2.04, 0, 0.395, 0.404, 0.04, gold, 16);
-      const slash = new T.Mesh(
-        new T.RingGeometry(1.25, 1.34, 48, 1, 0, 2.2),
-        new T.MeshBasicMaterial({
-          color: boss ? 0x85dcff : 0xffb454,
+    function sprite(id, x, z, size, tint = 0xffffff) {
+      let o = mesh(
+        square,
+        new T.MeshLambertMaterial({
+          map: art(id),
+          emissive: 0x101014,
           transparent: true,
+          alphaTest: 0.3,
+          color: tint,
           side: T.DoubleSide,
-          blending: T.AdditiveBlending,
-          depthWrite: false,
         }),
+        x,
+        size * 0.44,
+        z,
+        size,
+        size,
       );
-      slash.rotation.x = -Math.PI / 2;
-      slash.position.y = 1.05;
-      g.add(slash);
-      return { g, b, legs, arms, sword, shield, rim, pool, slash };
+      o.rotation.order = "YXZ";
+      o.rotation.y = Math.PI / 4;
+      o.rotation.x = -0.54;
+      o.userData = { id, size };
+      return o;
     }
-    const p = fighter(false),
-      e = fighter(true);
-    p.g.position.set(1.65, 0, -1.65);
-    e.g.position.set(-1.65, 0, 1.65);
+    function batch(geo, mat, list) {
+      if (!list.length) return;
+      let o = new T.InstancedMesh(geo, mat, list.length),
+        dummy = new T.Object3D();
+      list.forEach(([x, y, z, w, h, d, color, angle = 0], i) => {
+        dummy.position.set(x, y, z);
+        dummy.scale.set(w, h, d);
+        dummy.rotation.y = angle;
+        dummy.updateMatrix();
+        o.setMatrixAt(i, dummy.matrix);
+        o.setColorAt(i, new T.Color(color));
+      });
+      terrain.add(o);
+    }
+    function level(depth, dir = "new") {
+      if (terrain) {
+        terrain.traverse((o) => {
+          if (o.geometry?.userData.temporary) o.geometry.dispose();
+          o.material?.dispose();
+          if (o.isInstancedMesh) o.dispose();
+        });
+        scene.remove(terrain);
+      }
+      terrain = new T.Group();
+      scene.add(terrain);
+      if (dir === "new") {
+        G.levels = {};
+        hp = 100;
+      } else saveLevel();
+      G.depth = depth;
+      genLevel(dir);
+      // Preserve the generated layout, removing only scenery that would cut off a path.
+      const reach = () => {
+        let q = [[G.player.x, G.player.y]],
+          seen = new Set();
+        for (let [x, z] of q) {
+          let k = x + "," + z;
+          if (seen.has(k)) continue;
+          seen.add(k);
+          for (let [i, j] of [
+            [x - 1, z],
+            [x + 1, z],
+            [x, z + 1],
+            [x, z - 1],
+          ])
+            if (G.map[j]?.[i] && !G.feats[j][i] && !seen.has(i + "," + j))
+              q.push([i, j]);
+        }
+        return seen;
+      };
+      let seen = reach();
+      for (let y = 0; y < 30; y++)
+        for (let x = 0; x < 50; x++)
+          if (G.feats[y][x]) {
+            let cells = [
+              [x - 1, y],
+              [x + 1, y],
+              [x, y + 1],
+              [x, y - 1],
+            ].filter(([i, j]) => G.map[j]?.[i]);
+            if (
+              cells.some((c) => seen.has(String(c))) &&
+              cells.some((c) => !seen.has(String(c)))
+            ) {
+              G.feats[y][x] = null;
+              seen = reach();
+            }
+          }
+      if (
+        [
+          G.bossEnt,
+          ...(depth < 40 ? [{ x: G.player.stairX, y: G.player.stairY }] : []),
+          ...(G.upX >= 0 ? [{ x: G.upX, y: G.upY }] : []),
+        ].some((m) => !seen.has(m.x + "," + m.y))
+      )
+        G.feats.forEach((row) => row.fill(null));
+
+      bi = Math.floor((depth - 1) / 5);
+      let style = biomeFor(depth),
+        tone = colors[bi];
+      scene.background = new T.Color(
+        [
+          0x090916, 0x06101b, 0x031319, 0x200708, 0x04171c, 0x180f13, 0x06160f,
+          0x090723,
+        ][bi],
+      );
+      scene.fog = new T.FogExp2(scene.background, 0.033);
+      seed = G.map.seed ??= Math.random() * 900;
+      const floor = [],
+        walls = [],
+        trunks = [],
+        crowns = [],
+        lights = [],
+        rubble = [];
+      const random = (x, z) =>
+        Math.abs(Math.sin(x * 64 + z * 31 + seed) * 19272) % 1;
+      for (let z = 0; z < 30; z++)
+        for (let x = 0; x < 50; x++) {
+          let t = G.map[z][x],
+            r = random(x, z),
+            a = G.map[z + 1]?.[x] || G.map[z]?.[x + 1];
+          if (t) {
+            floor.push([
+              x,
+              -0.115,
+              z,
+              0.994,
+              0.23,
+              0.994,
+              r < 0.4 ? 0xc4c4cc : 0xffffff,
+              (Math.floor(r * 4) * Math.PI) / 2,
+            ]);
+            if (t > 1) {
+              let o = mesh(
+                square,
+                new T.MeshBasicMaterial({
+                  map: art(t === 2 ? style.stairsDown : style.stairsUp),
+                  alphaTest: 0.3,
+                }),
+                x,
+                0.016,
+                z,
+              );
+              o.rotation.x = -Math.PI / 2;
+              flat(loopGeo, t === 2 ? 0xffce68 : 0x68ddff, x, z, 0.66);
+            }
+            if (G.feats[z][x]) sprite(G.feats[z][x], x, z, 0.82);
+            else if (t === 1 && r < 0.24)
+              for (let k = 0; k < 3; k++)
+                rubble.push([
+                  x + 0.3 - k * 0.09,
+                  0.03,
+                  z + 0.27 * Math.sin(k + x),
+                  0.08,
+                  0.05,
+                  0.12,
+                  bi === 6 ? 0x538143 : 0x625955,
+                  k,
+                ]);
+          } else if (a || G.map[z - 1]?.[x] || G.map[z][x - 1]) {
+            let h = a ? 0.94 + r * 0.23 : 0.32;
+            walls.push([x, h / 2 - 0.1, z, 1, h + 0.2, 1, 0xc9c7d1]);
+            if (bi === 6 && a && !G.map[z - 1]?.[x] && !G.map[z][x - 1]) {
+              trunks.push([x, 1, z, 0.26, 2, 0.26, 0x483424]);
+              for (let k = 0; k < 3; k++)
+                crowns.push([
+                  x,
+                  1.3 + k * 0.45 + r * 0.4,
+                  z,
+                  1.52 - k * 0.3,
+                  1.6,
+                  1.52 - k * 0.3,
+                  [0x6bbda5, 0x8ac57f, 0xbfff96][k],
+                  r,
+                ]);
+            } else if (a && r < 0.17) {
+              trunks.push([x, h + 0.22, z, 0.27, 0.46, 0.27, 0x413438]);
+              lights.push([x, h + 0.56, z, 0.23, 0.38, 0.23, tone]);
+            } else if (a && [2, 3, 5, 7].includes(bi))
+              crowns.push([x, h + 0.15, z, 0.7, 0.7 + r, 0.7, tone, r]);
+          }
+        }
+      for (let [id, list] of [
+        [style.floor, floor],
+        [style.wall, walls],
+      ])
+        batch(
+          box,
+          new T.MeshLambertMaterial({ map: art(id), emissive: 0x171319 }),
+          list,
+        );
+      batch(box, new T.MeshLambertMaterial(), trunks.concat(rubble));
+      batch(
+        cone,
+        new T.MeshLambertMaterial(
+          bi === 6 ? { map: art("v_floor"), emissive: 0x061608 } : {},
+        ),
+        crowns,
+      );
+      batch(cone, new T.MeshBasicMaterial(), lights);
+      hero = sprite(
+        depth > 20 ? "player_knight_v2" : "player_knight",
+        G.player.x,
+        G.player.y,
+        1.38,
+      );
+      hero.renderOrder = 4;
+      hero.material.depthTest = false;
+      hero.shadow = flat(circle, 0, hero.position.x, hero.position.z, 1, 0.65);
+      hero.guard = flat(loopGeo, 0x65eaff, 0, 0, 0.62);
+      arc = flat(
+        new T.RingGeometry(1.05, 1.15, 32, 1, 0, 2.5),
+        0xffce75,
+        0,
+        0,
+        1,
+      );
+      arc.geometry.userData.temporary = true;
+      units = G.ents
+        .slice(1)
+        .filter((m) => !m.slain)
+        .map((m) => {
+          let id = entSpriteId(m),
+            size = m.boss ? 1.94 : m.elite ? 1.4 : 1.05;
+          if (m.elite && SPRITE_LINES[id + "_v2"]) id += "_v2";
+          let o = sprite(id, m.x, m.y, size, m.elite ? 0xff8ff1 : 0xffffff);
+          o.renderOrder = 3;
+          o.material.depthTest = false;
+          let max = m.boss ? 155 : m.elite ? 85 : 45;
+          return {
+            m,
+            o,
+            max,
+            hp: m.life ?? max,
+            cd: 0.7,
+            wind: 0,
+            stun: 0,
+            shadow: flat(circle, 0, m.x, m.y, size * 0.72, 0.6),
+            warn: flat(loopGeo, 0xff4929, m.x, m.y, 1.18),
+          };
+        });
+      loot = G.chests
+        .filter((c) => !c.opened)
+        .map((c) => ({ c, o: sprite("chest", c.x, c.y, 0.85) }));
+      if (G.merchant) sprite("merchant", G.merchant.x, G.merchant.y, 1.16);
+      torch = new T.PointLight(tone, 17, 5);
+      terrain.add(torch);
+      exit = G.bossEnt;
+      arrival =
+        dir === "up"
+          ? "wait"
+          : depth > 1 && depth <= 10
+            ? G.upX + "," + G.upY
+            : "";
+      lastTile = G.player.x + "," + G.player.y;
+      st = 100;
+      attackT = dodgeT = parry = 0;
+      block = false;
+      translate();
+      mapDraw();
+    }
     let hp = 100,
       st = 100,
       ehp = 120,
@@ -579,16 +728,6 @@
       touch = { x: 0, y: 0 },
       facing = new T.Vector3(0, 0, -1),
       clock = new T.Clock();
-    function hud() {
-      document.querySelector("#hp").style.width = hp + "%";
-      document.querySelector("#st").style.width = st + "%";
-      document.querySelector("#ehp").style.width = (ehp / 120) * 100 + "%";
-      document.querySelector("#hpt").textContent = Math.ceil(hp);
-      document.querySelector("#stt").textContent = Math.ceil(st);
-      document.querySelector("#boss").style.display = started
-        ? "block"
-        : "none";
-    }
     function spend(n) {
       if (st < n) {
         msg("ENDURANCE INSUFFISANTE|Not enough stamina");
@@ -596,20 +735,6 @@
       }
       st -= n;
       return true;
-    }
-    function hit() {
-      if (p.g.position.distanceTo(e.g.position) > 2.7 || ehp <= 0) return;
-      ehp = Math.max(0, ehp - (heavy ? 42 : 24));
-      stun = heavy ? 0.25 : 0.08;
-      let d = new T.Vector3()
-        .subVectors(e.g.position, p.g.position)
-        .normalize();
-      e.g.position.addScaledVector(d, 0.35);
-      msg("IMPACT !|Hit!");
-      if (ehp === 0) {
-        won = true;
-        finish();
-      }
     }
     function swing(h = false) {
       if (!started || dead || won || attackT || block || dodgeT) return;
@@ -623,28 +748,6 @@
         return;
       dodgeT = 0.42;
       msg("ESQUIVE|Roll");
-    }
-    function damage(n) {
-      if (dodgeT) return;
-      if (block && guard > 0) {
-        stun = 1.15;
-        msg("Parade parfaite|Perfect parry");
-        return;
-      }
-      if (block) {
-        hp -= n * 0.18;
-        st = Math.max(0, st - 12);
-        msg("BLOCAGE !|Blocked!");
-        if (st < 1) block = false;
-      } else {
-        hp -= n;
-        msg("VOUS ÊTES TOUCHÉ|You were hit");
-      }
-      hp = Math.max(0, hp);
-      if (!hp) {
-        dead = true;
-        finish();
-      }
     }
     window.onkeydown = (x) => {
       keys[x.code] = true;
@@ -704,105 +807,6 @@
       nub.style.transform = "";
     }
     pad.onpointerup = pad.onpointercancel = padend;
-    document.querySelector("#start").onclick = () => {
-      if (started) return location.reload();
-      started = true;
-      document.querySelector("#ui").hidden = false;
-      document.querySelector("#intro").style.display = "none";
-      clock.start();
-      msg("Le gardien vous a repéré|The guardian spotted you");
-    };
-    function update(dt, t) {
-      let x =
-          (keys.KeyD || keys.ArrowRight ? 1 : 0) -
-          (keys.KeyA || keys.ArrowLeft ? 1 : 0) +
-          touch.x,
-        z =
-          (keys.KeyS || keys.ArrowDown ? 1 : 0) -
-          (keys.KeyW || keys.ArrowUp ? 1 : 0) +
-          touch.y,
-        v = new T.Vector3((x + z) * 0.707, 0, (z - x) * 0.707);
-      if (v.length() > 1) v.normalize();
-      let moving = v.lengthSq() > 0.02;
-      if (moving && !dead && !won) {
-        facing.copy(v).normalize();
-        p.g.position.addScaledVector(v, (dodgeT ? 0 : block ? 1.7 : 4.3) * dt);
-        p.g.position.x = T.MathUtils.clamp(p.g.position.x, -12, 12);
-        p.g.position.z = T.MathUtils.clamp(p.g.position.z, -12, 12);
-      }
-      if (dodgeT) {
-        dodgeT = Math.max(0, dodgeT - dt);
-        p.g.position.addScaledVector(facing, 7 * dt);
-        p.g.scale.y = 0.76;
-      } else p.g.scale.y = T.MathUtils.lerp(p.g.scale.y, 1, dt * 12);
-      guard -= dt;
-      for (let a of [p, e]) {
-        const pos = a.g.position;
-        const u = (pos.x - pos.z) * 0.7071,
-          v = (pos.x + pos.z) * 0.7071;
-        const limit = Math.max(
-          1,
-          Math.hypot(u / Math.min(6.6, cam.right - 0.75), v / 3.35),
-        );
-        pos.divideScalar(limit);
-      }
-      if (attackT) {
-        let old = attackT;
-        attackT = Math.max(0, attackT - dt);
-        let prog = 1 - attackT / (heavy ? 0.65 : 0.4);
-        p.sword.rotation.y = -1.6 + 2.65 * Math.sin(prog * Math.PI);
-        p.sword.rotation.x = heavy ? -1.3 + 1.55 * Math.sin(prog * Math.PI) : 0;
-        if (old > (heavy ? 0.42 : 0.25) && attackT <= (heavy ? 0.42 : 0.25))
-          hit();
-      } else p.sword.rotation.set(0, 0, 0);
-      p.shield.rotation.y = block
-        ? -0.3
-        : T.MathUtils.lerp(p.shield.rotation.y, 0, dt * 8);
-      p.arms[1].rotation.x = block
-        ? -0.8
-        : T.MathUtils.lerp(p.arms[1].rotation.x, 0, dt * 8);
-      walk += dt * (moving ? 11 : 2);
-      p.legs.forEach(
-        (l, i) =>
-          (l.rotation.x = moving ? Math.sin(walk + i * Math.PI) * 0.5 : 0),
-      );
-      p.arms[0].rotation.x = moving ? Math.sin(walk + Math.PI) * 0.3 : 0;
-      p.b.position.y = moving ? Math.abs(Math.sin(walk * 2)) * 0.05 : 0;
-      if (ehp > 0 && !won) {
-        let d = new T.Vector3().subVectors(p.g.position, e.g.position);
-        d.y = 0;
-        let dist = d.length();
-        if (stun > 0) {
-          stun -= dt;
-          wind = 0;
-        } else if (dist > 1.7 && wind <= 0) {
-          d.normalize();
-          e.g.position.addScaledVector(d, dt * 1.6);
-          e.g.rotation.y = Math.atan2(d.x, d.z);
-          e.legs.forEach(
-            (l, i) => (l.rotation.x = Math.sin(t * 7 + i * Math.PI) * 0.4),
-          );
-        } else {
-          enemyCd -= dt;
-          if (enemyCd <= 0 && wind <= 0) {
-            wind = 0.55;
-            enemyCd = 1.8;
-            msg("LE GARDIEN PRÉPARE UN COUP|Incoming strike");
-          }
-          if (wind > 0) {
-            wind -= dt;
-            e.arms[0].rotation.x = -1.4;
-            if (wind <= 0) {
-              e.arms[0].rotation.x = 0.3;
-              if (dist < 2.3) damage(18);
-            }
-          }
-        }
-      }
-      st = Math.min(100, st + (block ? 1.5 : attackT ? 5 : 17) * dt);
-      if (st < 1) block = false;
-      hud();
-    }
     const $ = (s) => document.querySelector(s);
     let lang = "fr",
       notice = "",
@@ -812,6 +816,9 @@
       lang = localStorage.getItem("coq3d.lang") === "en" ? "en" : "fr";
     } catch {}
     const tr = (s) => s.split("|")[lang === "en" ? 1 : 0];
+    function title(i) {
+      return lang === "fr" ? names[i] : biomeFor(i * 5 + 1).name;
+    }
     function translate() {
       document.documentElement.lang = lang;
       document
@@ -819,32 +826,40 @@
         .forEach((b) => b.setAttribute("aria-pressed", b.lang === lang));
       document
         .querySelectorAll("[data-t]")
-        .forEach((el) => (el.textContent = tr(el.dataset.t)));
-      $("h1").textContent = tr(
-        won
-          ? "Gardien vaincu|Guardian defeated"
-          : dead
-            ? "Tu es tombé|You fell"
-            : "Les cryptes oubliées|The Forgotten Crypts",
-      );
+        .forEach((b) => (b.textContent = tr(b.dataset.t)));
+      $("#zone").innerHTML = names
+        .map(
+          (n, i) =>
+            '<option value="' +
+            (i * 5 + 1) +
+            '">' +
+            (i * 5 + 1) +
+            " – " +
+            (i * 5 + 5) +
+            " · " +
+            title(i) +
+            "</option>",
+        )
+        .join("");
+      $("#zone").value = bi * 5 + 1;
+      $("h1").textContent = won
+        ? tr("Victoire|Victory")
+        : dead
+          ? tr("Tu es tombé|You fell")
+          : title(bi);
       $("p").textContent = tr(
-        won
-          ? "La voie est libre. Merci d’avoir testé la démo !|The way is clear. Thanks for playing!"
-          : dead
-            ? "Lève ta garde quand le cercle rouge apparaît.|Raise your shield when the red circle appears."
-            : "Affronte le gardien. Bloque au dernier instant pour le déstabiliser, puis riposte.|Face the guardian. Block at the last moment to stagger it, then strike back.",
+        "Choisis ton point de départ. Explore la carte, bats le boss et rejoins l’escalier doré.|Choose where to start. Explore the map, defeat the boss and reach the golden stairs.",
       );
-      $("#start").textContent = tr(
-        started
-          ? "Rejouer|Play again"
-          : "Entrer dans la crypte|Enter the crypt",
-      );
+      $("#start").textContent = started
+        ? tr("Rejouer|Play again")
+        : tr("Explorer|Explore");
+      $("#boss").textContent = G.depth + " · " + title(bi);
       $("#help").textContent = notice
         ? tr(notice)
         : matchMedia("(pointer:coarse),(max-width:700px)").matches
           ? ""
           : tr(
-              "WASD / flèches · Clic gauche pour frapper · Maj + clic pour frapper fort · Clic droit pour bloquer · Espace pour rouler|WASD / arrows · Left click to strike · Shift + click for heavy · Right click to block · Space to roll",
+              "WASD / flèches · Clic pour frapper · Maj + clic pour frapper fort · Clic droit pour bloquer · Espace pour esquiver|WASD / arrows · Click to strike · Shift + click for heavy · Right click to block · Space to dodge",
             );
     }
     document.querySelectorAll("nav button").forEach(
@@ -864,91 +879,247 @@
       timer = setTimeout(() => {
         notice = "";
         translate();
-      }, 950);
+      }, 1150);
     }
-    function finish() {
-      ending = 0.85;
-    }
-    let guard = 0;
     function defend() {
-      if (!attackT && !dodgeT && st >= 12) {
+      if (!attackT && !dodgeT && st >= 12 && !block) {
         block = true;
-        guard = 0.2;
+        parry = 0.22;
       }
     }
-    const warning = ring(e.g, 1.96, 0.06, ruby, 0.05);
-    function resize() {
+    function move(o, dx, dz) {
+      let p = o.position;
+      function free(x, z) {
+        for (let i of [-0.18, 0.18])
+          for (let j of [-0.18, 0.18]) {
+            let X = Math.round(x + i),
+              Z = Math.round(z + j);
+            if (!G.map[Z]?.[X] || G.feats[Z][X]) return false;
+          }
+        return true;
+      }
+      if (free(p.x + dx, p.z)) p.x += dx;
+      if (free(p.x, p.z + dz)) p.z += dz;
+    }
+    function mapDraw() {
+      let c = $("#map").getContext("2d");
+      c.clearRect(0, 0, 200, 120);
+      G.map.forEach((row, y) =>
+        row.forEach((v, x) => {
+          if (v) {
+            c.fillStyle = v === 2 ? "#ffbe45" : v === 3 ? "cyan" : "#625f6e";
+            c.fillRect(x * 4, y * 4, 4, 4);
+          }
+        }),
+      );
+      function dot(x, z, col) {
+        c.fillStyle = col;
+        c.fillRect(x * 4 - 1, z * 4 - 1, 7, 7);
+      }
+      if (!exit.slain) dot(exit.x, exit.y, "#fa4848");
+      dot(Math.round(hero.position.x), Math.round(hero.position.z), "#fff");
+    }
+    function finish(win) {
+      won = win;
+      dead = !win;
+      $("#intro").style.display = "grid";
+      $("#ui").hidden = true;
+      translate();
+    }
+    function update(dt, t) {
+      let p = hero.position,
+        x =
+          Number(!!(keys.KeyD || keys.ArrowRight)) -
+          Number(!!(keys.KeyA || keys.ArrowLeft)) +
+          touch.x,
+        z =
+          Number(!!(keys.KeyS || keys.ArrowDown)) -
+          Number(!!(keys.KeyW || keys.ArrowUp)) +
+          touch.y;
+      let v = new T.Vector3(x + z, 0, z - x).normalize(),
+        moving = v.lengthSq() > 0;
+      if (moving && !dodgeT) facing.copy(v);
+      if (dodgeT) v.copy(facing);
+      let speed = dodgeT ? 5.3 : block ? 1.35 : 3.35;
+      move(hero, v.x * dt * speed, v.z * dt * speed);
+      walk += dt * (moving ? 13 : 3);
+      dodgeT = Math.max(0, dodgeT - dt);
+      parry -= dt;
+      let old = attackT;
+      attackT = Math.max(0, attackT - dt);
+      let cut = heavy ? 0.35 : 0.21,
+        hit = old > cut && attackT <= cut;
+      let X = Math.round(p.x),
+        Z = Math.round(p.z),
+        tile = X + "," + Z;
+      G.player.x = X;
+      G.player.y = Z;
+      let near = Infinity,
+        angle = Math.atan2(-facing.z, facing.x);
+      for (let u of units) {
+        let { o, m, warn, shadow } = u;
+        if (m.slain) continue;
+        let dx = p.x - o.position.x,
+          dz = p.z - o.position.z,
+          d = Math.hypot(dx, dz);
+        let visible =
+          d < 7 &&
+          los(X, Z, Math.round(o.position.x), Math.round(o.position.z));
+        o.visible = shadow.visible = visible;
+        warn.visible = false;
+        if (!visible) {
+          u.wind = 0;
+          continue;
+        }
+        if (d < near) {
+          near = d;
+          angle = Math.atan2(dz, -dx);
+        }
+        u.stun -= dt;
+        if (hit && d < (heavy ? 1.86 : 1.55)) {
+          u.hp -= heavy ? 49 : 25;
+          m.life = u.hp;
+          u.stun = heavy ? 0.46 : 0.13;
+          if (heavy) u.wind = 0;
+          move(o, -dx * 0.12, -dz * 0.12);
+          if (u.hp <= 0) {
+            m.slain = true;
+            o.visible = shadow.visible = false;
+            hp = Math.min(100, hp + (m.boss ? 35 : 6));
+            if (m.boss) {
+              if (G.depth === 40) return finish(true);
+              msg("Escalier déverrouillé|Stairs unlocked");
+            }
+            mapDraw();
+            continue;
+          }
+        }
+        if (u.stun <= 0) {
+          if (u.wind > 0) {
+            u.wind -= dt;
+            if (u.wind <= 0 && d < 1.42 && !dodgeT) {
+              if (block && parry > 0) {
+                u.stun = 1.1;
+                msg("Parade parfaite|Perfect parry");
+              } else if (block && st >= 10) {
+                st -= 10;
+                msg("Bloqué|Blocked");
+              } else {
+                hp -= m.boss ? 21 : 10;
+                msg("Touché|Hit");
+                if (hp <= 0) return finish(false);
+              }
+            }
+          } else if (d > 1.02) {
+            let sp = (dt * (m.elite ? 1.9 : 1.2)) / d;
+            move(o, dx * sp, dz * sp);
+          } else if ((u.cd -= dt) < 0) {
+            u.wind = 0.62;
+            u.cd = 0.95;
+          }
+        }
+        o.material.color.set(
+          u.stun > 0 ? 0xff5757 : m.elite ? 0xff8ff1 : 0xffffff,
+        );
+        o.material.map = art(o.userData.id, Math.floor(t * 4));
+        o.position.y = o.userData.size * 0.44 + 0.035 * Math.sin(6 * t + m.x);
+        warn.visible = u.wind > 0;
+        warn.scale.setScalar(1.4 - u.wind * 0.7);
+        for (let a of [shadow, warn])
+          a.position.set(o.position.x, 0.027, o.position.z);
+      }
+      hero.material.map = art(hero.userData.id, Math.floor(walk));
+      hero.position.y = 0.6 + Math.sin(walk) * (moving ? 0.07 : 0.025);
+      hero.rotation.z = dodgeT ? dodgeT * 15 : attackT ? -0.14 : 0;
+      hero.guard.visible = block;
+      arc.visible = attackT > 0;
+      arc.rotation.z = angle - 1.25 + 2 * (attackT - cut);
+      for (let a of [hero.shadow, hero.guard, arc])
+        a.position.set(p.x, a === arc ? 0.43 : 0.03, p.z);
+      for (let l of loot)
+        if (!l.c.opened && Math.hypot(p.x - l.c.x, p.z - l.c.y) < 0.7) {
+          l.o.visible = false;
+          l.c.opened = true;
+          hp = Math.min(100, hp + 25);
+          msg("Coffre · soin|Chest · heal");
+        }
+      if (
+        G.merchant &&
+        !G.merchant.used &&
+        Math.hypot(p.x - G.merchant.x, p.z - G.merchant.y) < 0.75
+      ) {
+        G.merchant.used = true;
+        hp = 100;
+        msg("Marchand · repos|Merchant · rest");
+      }
+      if (tile !== lastTile) {
+        lastTile = tile;
+        if (arrival === "wait") arrival = G.upX + "," + G.upY;
+        mapDraw();
+        if (tile === arrival && G.upX >= 0) return level(G.depth - 1, "up");
+        if (G.map[Z][X] === 2 && !exit.slain)
+          msg("Bats le boss rouge sur la carte|Defeat the red boss on the map");
+      }
+      if (G.map[Z][X] === 2 && exit.slain && arrival !== "wait") {
+        hp = Math.min(100, hp + 18);
+        return level(G.depth + 1, "down");
+      }
+      st = Math.min(100, st + dt * (block ? 2 : attackT ? 5 : 21));
+      $("#hp").style.width = hp + "%";
+      $("#st").style.width = st + "%";
+      $("#hpt").textContent = Math.ceil(hp);
+      $("#stt").textContent = Math.ceil(st);
+    }
+    $("#zone").onchange = (e) => level(+e.target.value);
+    $("#reroll").onclick = () => level(bi * 5 + 1);
+    $("#start").onclick = () => {
+      if (started) level(bi * 5 + 1);
+      dead = won = false;
+      started = true;
+      $("#intro").style.display = "none";
+      $("#ui").hidden = false;
+      clock.start();
+      padend();
+      block = false;
+      keys = {};
+    };
+    $("#menu").onclick = () => {
+      started = false;
+      dead = won = false;
+      level(bi * 5 + 1);
+      $("#intro").style.display = "grid";
+      $("#ui").hidden = true;
+      translate();
+    };
+    window.onblur = () => {
+      keys = {};
+      block = false;
+      padend();
+    };
+    window.onresize = () => {
       let a = innerWidth / innerHeight,
-        h = Math.max(5.8, 4.1 / a);
+        h = Math.max(3.55, 3.2 / a);
       Object.assign(cam, { left: -h * a, right: h * a, top: h, bottom: -h });
       cam.updateProjectionMatrix();
       renderer.setSize(innerWidth, innerHeight);
-      translate();
-    }
-    window.onresize = resize;
-    resize();
-    function render(t, dt) {
-      ash.forEach((a, i) => {
-        a.position.y = (i + t * 0.43) % 4;
-        a.visible = Math.sin(t * 2 + i * 79) > 0.6;
-      });
-      for (let a of [p, e]) {
-        let pulse = Math.sin(t * 8 + (a === p ? 1 : 0)) * 0.06;
-        a.pool.material.opacity =
-          0.33 + pulse + (a === e && stun > 0 ? 0.4 : 0);
-        a.rim.intensity = 7 + 16 * pulse;
-        let q = a === p ? attackT / (heavy ? 0.65 : 0.4) : wind / 0.55;
-        a.slash.visible = q > 0 && q < 0.82;
-        a.slash.rotation.z = -3.6 + q * 2;
-        a.slash.material.opacity = Math.sin(q * 3.8) * 0.8;
-      }
-      warning.visible = wind > 0 && !won && !dead;
-      warning.scale.setScalar(1 - Math.max(0, wind) * 0.6);
-      for (let a of [p, e]) {
-        let other = a === p ? e : p;
-        a.g.rotation.y = started
-          ? Math.atan2(
-              other.g.position.x - a.g.position.x,
-              other.g.position.z - a.g.position.z,
-            )
-          : a === p
-            ? -0.25
-            : 1.55;
-        a.b.position.y += 0.018 * Math.sin(t * 3);
-        let fallen = a === p ? dead : won;
-        if (fallen) {
-          a.b.rotation.x = Math.max(-1.5, a.b.rotation.x - dt * 3);
-          a.b.position.y = 0.3;
-        }
-      }
-      if (!won && !dead) {
-        e.b.position.y = 0.03 * Math.sin(t * 3);
-        e.b.rotation.x = stun > 0 ? -0.36 : wind > 0 ? -0.18 : 0;
-        e.arms[0].rotation.x =
-          wind > 0 ? -1.8 + 1.95 * Math.pow(1 - wind / 0.55, 5) : -0.32;
-        p.arms[0].rotation.x = attackT ? -0.55 : -0.22;
-        p.arms[1].rotation.x = block ? -1.07 : -0.18;
-        p.shield.position.x = block ? -0.45 : 0;
-        p.b.rotation.x = dodgeT ? 2 * Math.PI * (1 - dodgeT / 0.42) : 0;
-        if (dodgeT) p.b.position.y = 1.25 * (1 - Math.cos(p.b.rotation.x));
-      }
-      let focus = started ? 0 : Math.min(1.8, Math.max(0, cam.right - 4) * 0.4);
-      let y = started ? 0.36 : innerWidth < innerHeight ? -1.75 : 0.36;
-      cam.position.set(9 - focus, y + 12, 9 + focus);
-      cam.lookAt(-focus, y, focus);
-      renderer.render(scene, cam);
-    }
+    };
+    window.onresize();
+    level(1);
     function loop() {
       requestAnimationFrame(loop);
-      let dt = Math.min(clock.getDelta(), 0.05);
-      if (started && !dead && !won) update(dt, clock.elapsedTime);
-      else if (!started) p.b.position.y = 0;
-      if (ending > 0 && (ending -= dt) <= 0) {
-        $("#ui").hidden = true;
-        $("#intro").style.display = "grid";
-        translate();
-      }
-      render(clock.elapsedTime, dt);
+      let dt = Math.min(clock.getDelta(), 0.05),
+        t = clock.elapsedTime;
+      if (started && !dead && !won) update(dt, t);
+      let p = hero.position,
+        q = started ? 0 : Math.max(0, cam.right - 3) * 0.38;
+      let x = p.x - q,
+        z = p.z + q;
+      light.position.set(p.x, 1.65, p.z);
+      light.intensity = 10 + 0.4 * Math.sin(9 * t);
+      torch.position.set(p.x - 2, 1.7, p.z - 2);
+      cam.position.set(x + 9, 14, z + 9);
+      cam.lookAt(x, 0.3, z);
+      renderer.render(scene, cam);
     }
     loop();
   </script>
