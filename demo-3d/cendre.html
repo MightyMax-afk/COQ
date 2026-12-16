@@ -1,0 +1,3850 @@
+<!doctype html>
+<html lang="fr">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Caves of Qlaude</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      touch-action: none;
+      user-select: none;
+    }
+    body {
+      margin: 0;
+      background: #080b14;
+      color: #fff1d6;
+      font: 14px Georgia;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+    }
+    #ui,
+    #intro {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(ellipse, transparent 48%, #03051099);
+    }
+    #intro {
+      background: linear-gradient(
+        90deg,
+        #070812fa,
+        #070812ab 29%,
+        transparent 62%
+      );
+      display: grid;
+      align-items: center;
+      padding: 6vw;
+    }
+    #card {
+      max-width: min(35vw, 390px);
+      text-shadow: 0 2px 6px black;
+    }
+    h1 {
+      font-size: clamp(38px, 5vw, 78px);
+      font-weight: normal;
+      line-height: 1;
+      margin: 18px 0;
+    }
+    p {
+      font: 15px/1.6 system-ui;
+      color: #d4d4dc;
+    }
+    b,
+    #boss,
+    #help,
+    #stats,
+    button {
+      font: 600 11px system-ui;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+    }
+    b {
+      color: #efbe75;
+    }
+    button {
+      pointer-events: auto;
+      color: inherit;
+      background: #0c111ef0;
+      border: 1px solid #c5995988;
+      padding: 12px;
+      cursor: pointer;
+    }
+    button:hover,
+    button:active,
+    [aria-pressed="true"],
+    #start {
+      background: #f1c383;
+      color: #24180d;
+    }
+    #start {
+      padding: 16px 24px;
+      margin-top: 10px;
+    }
+    nav {
+      position: fixed;
+      right: 14px;
+      top: 14px;
+      z-index: 5;
+    }
+    #stats,
+    #boss,
+    #help {
+      position: absolute;
+      background: #090c16da;
+      padding: 14px;
+      border-top: 1px solid #ac885d;
+    }
+    #stats {
+      left: 16px;
+      top: 14px;
+      width: 22vw;
+    }
+    #boss,
+    #help {
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+    }
+    #boss {
+      top: 14px;
+      width: 32vw;
+    }
+    #help {
+      bottom: 16px;
+      width: max-content;
+      max-width: 94vw;
+      line-height: 1.6;
+    }
+    .bar {
+      background: #30303c;
+      height: 7px;
+      margin: 6px 0;
+    }
+    .fill {
+      height: 100%;
+      background: linear-gradient(90deg, #992039, #ff7263);
+    }
+    #st {
+      background: #5dd8c5;
+    }
+    #actions,
+    #pad {
+      display: none;
+      pointer-events: auto;
+      position: absolute;
+      bottom: 14px;
+    }
+    #actions {
+      right: 14px;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4px;
+    }
+    #actions button {
+      font-size: 10px;
+      padding: 16px 7px;
+      letter-spacing: 0.5px;
+    }
+    #pad {
+      left: 14px;
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      background: #151626aa;
+      border: 1px solid tan;
+    }
+    #nub {
+      margin: 33px;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: tan;
+    }
+    @media (pointer: coarse), (max-width: 700px) {
+      #pad,
+      #actions {
+        display: grid;
+      }
+      #help {
+        bottom: 135px;
+        padding: 5px;
+      }
+      #help:empty {
+        display: none;
+      }
+      #stats,
+      #boss {
+        font-size: 9px;
+        padding: 6px;
+        letter-spacing: 0;
+      }
+      nav button {
+        padding: 8px;
+      }
+      #stats {
+        left: 5px;
+        width: 28vw;
+      }
+      nav {
+        right: 4px;
+      }
+      #card p {
+        font-size: 12px;
+      }
+      #card {
+        max-width: 45vw;
+      }
+      #start {
+        padding: 10px;
+      }
+    }
+    @media (max-aspect-ratio: 4/5) {
+      #intro {
+        align-items: end;
+        background: linear-gradient(transparent 32%, #060916 76%);
+      }
+      #card {
+        max-width: 100%;
+      }
+      h1 {
+        margin: 10px 0;
+      }
+    }
+    body {
+      background: #090a10 center center/cover no-repeat;
+    }
+    #help,
+    #stats,
+    #boss {
+      background: linear-gradient(90deg, #080709aa, #0b0b10ea, #080709aa);
+      font-size: 10px;
+      letter-spacing: 1px;
+    }
+    @media (max-width: 700px) {
+      #stats,
+      #boss {
+        font-size: 9px;
+        letter-spacing: 0;
+      }
+    }
+    #map {
+      position: absolute;
+      right: 12px;
+      top: 68px;
+      width: min(20vw, 190px);
+      background: #090912ca;
+      border: 1px solid #c0966266;
+    }
+    #menu {
+      position: absolute;
+      left: 16px;
+      top: 110px;
+    }
+    #zone {
+      display: block;
+      pointer-events: auto;
+      font: 14px system-ui;
+      color: #fff;
+      background: #15151e;
+      border: 1px solid tan;
+      padding: 10px;
+      width: 100%;
+      margin: 10px 0;
+    }
+    #intro {
+      overflow: auto;
+      pointer-events: auto;
+      touch-action: pan-y;
+    }
+    #card {
+      touch-action: pan-y;
+    }
+    #boss {
+      font-size: 11px;
+    }
+    @media (max-height: 500px) {
+      #intro {
+        padding: 12px 4vw;
+      }
+      #card {
+        max-width: 55vw;
+      }
+      h1 {
+        font-size: 27px;
+        margin: 5px 0;
+      }
+      p {
+        margin: 5px 0;
+      }
+      #map {
+        width: 125px;
+      }
+      #start,
+      #reroll,
+      #zone {
+        padding: 7px;
+        margin: 3px 0;
+      }
+    }
+    @media (max-width: 600px) {
+      #map {
+        width: 110px;
+      }
+      #menu {
+        top: 100px;
+      }
+      #boss {
+        font-size: 9px;
+      }
+      #card {
+        background: #070b18d9;
+        padding: 14px;
+      }
+    }
+    #gallery {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(ellipse, transparent 36%, #02040bd9);
+    }
+    #back {
+      position: absolute;
+      left: 14px;
+      top: 14px;
+    }
+    #browse {
+      position: absolute;
+      left: 50%;
+      bottom: 3%;
+      transform: translateX(-50%);
+      text-align: center;
+      white-space: nowrap;
+    }
+    #label {
+      font: 24px Georgia;
+      text-shadow: 0 2px 6px black;
+    }
+    #browse p {
+      margin: 3px 0 9px;
+    }
+    @media (min-aspect-ratio: 6/5) {
+      #browse {
+        left: 3%;
+        transform: none;
+        bottom: 10%;
+        text-align: left;
+      }
+    }
+    @media (max-height: 490px) {
+      #browse p {
+        display: none;
+      }
+      #label {
+        display: block;
+        font-size: 17px;
+      }
+      #inspect,
+      #start {
+        padding: 8px;
+      }
+    }
+    #lens {
+      position: absolute;
+      bottom: 68px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      background: #10101ace;
+    }
+    #lens button {
+      font: 19px Georgia;
+      min-width: 38px;
+      padding: 6px;
+      color: #f7d798;
+    }
+    #map {
+      width: min(14vw, 135px);
+      top: 110px;
+      right: 36px;
+    }
+    @media (max-width: 700px), (pointer: coarse) {
+      #lens {
+        bottom: 12px;
+      }
+      #lens button {
+        min-width: 31px;
+        padding: 4px;
+      }
+      #map {
+        width: 84px;
+        right: 20px;
+        top: 84px;
+      }
+    }
+    @media (max-width: 600px) {
+      #lens {
+        bottom: 165px;
+      }
+      #map {
+        top: 96px;
+      }
+    }
+    @media (max-height: 500px) {
+      #map {
+        top: 75px;
+        width: 76px;
+      }
+      #help {
+        display: none;
+      }
+    }
+  </style>
+  <div id="ui" hidden>
+    <div id="lens">
+      <button id="left">↶</button><button id="minus">−</button
+      ><button id="home">◎</button><button id="plus">+</button
+      ><button id="right">↷</button>
+    </div>
+    <div id="stats">
+      <span data-t="Vie|Health"></span> <span id="hpt"></span>
+      <div class="bar"><div class="fill" id="hp"></div></div>
+      <span data-t="Endurance|Stamina"></span> <span id="stt"></span>
+      <div class="bar"><div class="fill" id="st"></div></div>
+    </div>
+    <div id="boss"></div>
+    <canvas id="map" width="200" height="120"></canvas
+    ><button id="menu">☰</button>
+    <div id="help"></div>
+    <div id="pad"><div id="nub"></div></div>
+    <div id="actions">
+      <button data-a="dodge" data-t="Esquive|Roll"></button
+      ><button data-a="block" data-t="Garde|Block"></button
+      ><button data-a="heavy" data-t="Lourde|Heavy"></button
+      ><button data-a="attack" data-t="Attaque|Attack"></button>
+    </div>
+  </div>
+  <div id="intro">
+    <div id="card">
+      <b>Caves of Qlaude &nbsp; / &nbsp; 3D</b>
+      <h1></h1>
+      <p></p>
+      <button id="duel" data-t="Duel direct|Boss duel"></button>
+      <select style="display: none" hidden id="zone"></select
+      ><button id="reroll" data-t="Nouveau plan|New layout"></button
+      ><br /><button id="inspect" data-t="Galerie 3D|3D Gallery"></button>
+      <button id="start"></button>
+    </div>
+  </div>
+  <div id="gallery" hidden>
+    <button id="back" data-t="Retour|Back"></button>
+    <div id="browse">
+      <b id="label"></b>
+      <p data-t="Glisse pour tourner|Drag to rotate"></p>
+      <button id="prev">◀</button>
+      <button id="demo" data-t="Attaque|Attack"></button>
+      <button id="next">▶</button>
+    </div>
+  </div>
+  <nav>
+    <button lang="fr" aria-label="Français">FR</button
+    ><button lang="en" aria-label="English">EN</button>
+  </nav>
+  <script src="world.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as T from "three";
+    const {
+      G,
+      genLevel,
+      saveLevel,
+      biomeFor,
+      entSpriteId,
+      SPRITE_LINES,
+      PAL,
+      los,
+    } = COQ;
+    Object.assign(G, { player: { isPlayer: true }, logLines: [] });
+    const scene = new T.Scene(),
+      cam = new T.OrthographicCamera(-7, 7, 4, -4, 0.1, 100),
+      renderer = new T.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+    document.body.append(renderer.domElement);
+    const colors = [
+      0xffad52, 0x86d8ff, 0x45ffc4, 0xff4819, 0x44e1ff, 0xff782e, 0xb8fc66,
+      0xbd89ff,
+    ];
+    const names = [
+      "Salles du donjon",
+      "Crypte des os",
+      "Cavernes humides",
+      "Profondeurs infernales",
+      "Reliquaire englouti",
+      "Terres de cendres",
+      "Pourriture verdoyante",
+      "Citadelle des étoiles",
+    ];
+    let terrain,
+      units,
+      hero,
+      bi,
+      exit,
+      arrival,
+      torch,
+      arc,
+      parry = 0,
+      lastTile = "",
+      loot,
+      seed;
+    const sky = new T.HemisphereLight(0xc8d8ff, 0x64516d, 1.28),
+      sun = new T.DirectionalLight(0xffe5ba, 1.4),
+      light = new T.PointLight(0xffbc64, 7, 5);
+    sun.position.set(3, 8, -4);
+    scene.add(sky, sun, light);
+    const textures = new Map(),
+      square = new T.PlaneGeometry(1, 1),
+      box = new T.BoxGeometry(),
+      cone = new T.ConeGeometry(0.5, 1, 7),
+      circle = new T.CircleGeometry(0.5, 20),
+      loopGeo = new T.RingGeometry(0.94, 1, 48);
+    function art(id, frame = 0) {
+      let rows = SPRITE_LINES[id];
+      if (Array.isArray(rows[0])) rows = rows[frame % rows.length];
+      if (textures.has(rows)) return textures.get(rows);
+      let c = document.createElement("canvas");
+      c.width = c.height = rows.length;
+      let ctx = c.getContext("2d");
+      rows.forEach((line, y) => {
+        for (let x = 0; x < line.length; x++)
+          if (PAL[line[x]]) {
+            ctx.fillStyle = PAL[line[x]];
+            ctx.fillRect(x, y, 1, 1);
+          }
+      });
+      let tex = new T.CanvasTexture(c);
+      tex.colorSpace = T.SRGBColorSpace;
+      tex.magFilter = T.NearestFilter;
+      textures.set(rows, tex);
+      return tex;
+    }
+    function mesh(geo, mat, x, y, z, w = 1, h = 1, d = 1) {
+      let o = new T.Mesh(geo, mat);
+      o.position.set(x, y, z);
+      o.scale.set(w, h, d);
+      terrain.add(o);
+      return o;
+    }
+    const shadeCanvas = document.createElement("canvas");
+    shadeCanvas.width = shadeCanvas.height = 64;
+    const sc = shadeCanvas.getContext("2d"),
+      grad = sc.createRadialGradient(32, 32, 1, 32, 32, 32);
+    grad.addColorStop(0, "#fff");
+    grad.addColorStop(0.56, "#ffffffbc");
+    grad.addColorStop(1, "#ffffff00");
+    sc.fillStyle = grad;
+    sc.fillRect(0, 0, 64, 64);
+    const shadeMap = new T.CanvasTexture(shadeCanvas);
+    function flat(geo, color, x, z, size, opacity = 1) {
+      let o = mesh(
+        geo,
+        new T.MeshBasicMaterial({
+          color,
+          transparent: true,
+          opacity,
+          depthWrite: false,
+          side: T.DoubleSide,
+        }),
+        x,
+        0.025,
+        z,
+        size,
+        size,
+      );
+      if (geo === circle) {
+        o.material.map = shadeMap;
+        o.scale.multiplyScalar(1.36);
+      }
+      o.rotation.x = -Math.PI / 2;
+      return o;
+    }
+    function sprite(id, x, z, size, tint = 0xffffff) {
+      let o = mesh(
+        square,
+        new T.MeshLambertMaterial({
+          map: art(id),
+          emissive: 0x101014,
+          transparent: true,
+          alphaTest: 0.3,
+          color: tint,
+          side: T.DoubleSide,
+        }),
+        x,
+        size * 0.44,
+        z,
+        size,
+        size,
+      );
+      o.rotation.order = "YXZ";
+      o.rotation.y = Math.PI / 4;
+      o.rotation.x = -0.54;
+      o.userData = { id, size };
+      return o;
+    }
+    function batch(geo, mat, list) {
+      if (!list.length) return;
+      let o = new T.InstancedMesh(geo, mat, list.length),
+        dummy = new T.Object3D();
+      list.forEach(([x, y, z, w, h, d, color, angle = 0], i) => {
+        dummy.position.set(x, y, z);
+        dummy.scale.set(w, h, d);
+        dummy.rotation.y = angle;
+        dummy.updateMatrix();
+        o.setMatrixAt(i, dummy.matrix);
+        o.setColorAt(i, new T.Color(color));
+      });
+      terrain.add(o);
+      o.receiveShadow = true;
+      return o;
+    }
+    // Meshes are baked once per creature, grouped by joint. Local forward is +Z.
+    const library = new Map(),
+      PI = Math.PI;
+    function joint(parent, x = 0, y = 0, z = 0) {
+      let g = new T.Bone();
+      parent.add(g);
+      g.position.set(x, y, z);
+      return g;
+    }
+    function sculpt(id, elite, accent) {
+      const root = new T.Group(),
+        pivot = joint(root, 0, 1, 0),
+        body = joint(pivot, 0, -1),
+        head = joint(body, 0, 2, 0),
+        limbs = [],
+        arms = [],
+        tails = [];
+      const batches = new Map();
+      function clothPanel(g, c, u, v, fn) {
+        for (let i = 0; i < u; i++)
+          for (let j = 0; j < v; j++) {
+            let a = fn(i / u, j / v),
+              b = fn((i + 1) / u, j / v),
+              d = fn(i / u, (j + 1) / v),
+              e = fn((i + 1) / u, (j + 1) / v);
+            tri(g, c, a, b, e);
+            tri(g, c, a, e, d);
+          }
+      }
+      function arc(g, c, fn, r, n = 14) {
+        for (let i = 0; i < n; i++)
+          rod(g, c, fn(i / n), fn((i + 1) / n), r, r, 6);
+      }
+
+      function tri(g, c, a, b, d) {
+        if (!batches.has(g)) batches.set(g, [[], []]);
+        let [v, col] = batches.get(g),
+          rgb = new T.Color(c);
+        for (let p of [a, b, d]) {
+          v.push(...p);
+          col.push(rgb.r, rgb.g, rgb.b);
+        }
+      }
+      // Elliptical sections with individually shaped silhouettes
+      function lathe(g, c, x, y, z, sections, n = 12) {
+        let last;
+        for (let [h, w, r, off = 0, dx = 0] of sections) {
+          let row = Array.from({ length: n }, (_, i) => [
+            x + dx + w * Math.sin((i * 2 * PI) / n),
+            y + h,
+            z + off + r * Math.cos((i * 2 * PI) / n),
+          ]);
+          if (last)
+            for (let i = 0; i < n; i++) {
+              let k = (i + 1) % n;
+              tri(g, c, last[i], last[k], row[k]);
+              tri(g, c, last[i], row[k], row[i]);
+            }
+          last = row;
+        }
+      }
+      function oval(g, c, x, y, z, w, h, r, n = 10) {
+        lathe(
+          g,
+          c,
+          x,
+          y,
+          z,
+          Array.from({ length: 7 }, (_, i) => {
+            let a = (PI * i) / 6;
+            return [-h * Math.cos(a), w * Math.sin(a), r * Math.sin(a)];
+          }),
+          n,
+        );
+      }
+      function rod(g, c, a, b, w, r = w, n = 8) {
+        let v = new T.Vector3(...b).sub(new T.Vector3(...a)).normalize(),
+          u = new T.Vector3(0, 0, 1);
+        if (Math.abs(v.z) > 0.9) u.set(1, 0, 0);
+        u.cross(v).normalize();
+        let q = v.clone().cross(u);
+        function point(p, i, k) {
+          let t = (i * 2 * PI) / n;
+          return new T.Vector3(...p)
+            .addScaledVector(u, k * Math.cos(t))
+            .addScaledVector(q, k * Math.sin(t))
+            .toArray();
+        }
+        for (let i = 0; i < n; i++) {
+          let A = point(a, i, w),
+            B = point(a, i + 1, w),
+            C = point(b, i + 1, r),
+            D = point(b, i, r);
+          tri(g, c, A, B, C);
+          tri(g, c, A, C, D);
+          tri(g, c, b, D, C);
+          tri(g, c, a, B, A);
+        }
+      }
+      const black = 0x09080c,
+        iron = 0x303138,
+        silver = 0x90928d,
+        white = 0xe9e1bb,
+        brass = elite ? 0xd054ff : 0xb17e4c,
+        red = elite ? 0x7621a8 : 0x80172b,
+        eye = elite ? 0xff70ff : 0xff4814;
+      let knight = id.startsWith("player"),
+        boss = id.startsWith("boss"),
+        gob = /goblin|archer|warlord/.test(id),
+        rat = /rat/.test(id),
+        spider = /widow/.test(id),
+        wyrm = /dragon|worm|erevhal/.test(id),
+        wolf = /wolf|hound/.test(id),
+        beast =
+          rat ||
+          wolf ||
+          spider ||
+          wyrm ||
+          /maw|spitter|devourer|sythiss/.test(id);
+      let mage =
+        /mage|wraith|lich|vexa|yshara|nightmother|choir|zarakhel|nyssa|faceless|mura/.test(
+          id,
+        );
+      let cloak = gob
+        ? 0x3b3428
+        : elite
+          ? 0x9119c4
+          : knight
+            ? id.includes("v2")
+              ? 0x145a72
+              : red
+            : accent || 0x493562;
+      function crown(g, y, r) {
+        for (let j = 0; j < 10; j++) {
+          let a = (j * PI) / 5,
+            x = r * Math.sin(a),
+            z = r * Math.cos(a);
+          rod(
+            g,
+            brass,
+            [x, y, z],
+            [x * 1.21, y + 0.19 + 0.13 * (j % 2), z * 1.21],
+            0.105,
+            0.006,
+            5,
+          );
+          oval(
+            g,
+            j % 2 ? eye : brass,
+            x * 1.15,
+            y + 0.04,
+            z * 1.15,
+            0.04,
+            0.055,
+            0.04,
+            6,
+          );
+        }
+        rod(
+          g,
+          brass,
+          [0, y - 0.05, 0],
+          [0, y + 0.02, 0],
+          r + 0.04,
+          r + 0.04,
+          16,
+        );
+      }
+      if (id === "boss_ratking") {
+        const fur = 0x423737,
+          hide = 0x75453e,
+          nut = 0x241d20,
+          bronze = 0x956039,
+          blood = 0x641127,
+          mail = 0x383944;
+        let rng = 41;
+        function rand() {
+          rng = (rng * 16807) % 2147483647;
+          return rng / 2147483647;
+        }
+        function ring(g, c, x, y, z, r, w, tilt = 0) {
+          let p = (j) => [
+            x + r * Math.cos(j) * Math.cos(tilt),
+            y + r * Math.sin(j),
+            z + r * Math.cos(j) * Math.sin(tilt),
+          ];
+          for (let i = 0; i < 12; i++)
+            rod(g, c, p((i * PI) / 6), p(((i + 1) * PI) / 6), w, w, 5);
+        }
+        function key(g, x, y, z, d) {
+          ring(g, bronze, x, y + d * 0.26, z, 0.061, 0.017);
+          rod(g, bronze, [x, y, z], [x, y + d * 0.21, z], 0.021);
+          rod(
+            g,
+            brass,
+            [x, y + d * 0.07, z],
+            [x + 0.068, y + d * 0.07, z],
+            0.021,
+          );
+        }
+        const chest = joint(body, 0, 1.03, 0);
+        arms.push(chest);
+        const jaw = joint(head, 0, -0.185, 0.19),
+          brow = joint(head, 0, 0.08, 0.35);
+        jaw.name = "mandible";
+        brow.name = "brow";
+        oval(jaw, fur, 0, -0.115, 0.154, 0.21, 0.102, 0.247);
+        oval(jaw, 0x7d2033, 0, -0.055, 0.224, 0.151, 0.049, 0.213);
+        for (let s of [-1, 1]) {
+          for (let j = 0; j < 4; j++)
+            rod(
+              jaw,
+              white,
+              [s * 0.131, -0.079, 0.355 - j * 0.053],
+              [s * 0.125, 0.015, 0.363 - j * 0.053],
+              0.023,
+              0.002,
+              8,
+            );
+          oval(head, nut, s * 0.192, 0.038, 0.346, 0.109, 0.075, 0.074);
+          oval(head, 0xff4905, s * 0.182, 0.032, 0.404, 0.071, 0.042, 0.036);
+          oval(head, 0xffee95, s * 0.177, 0.036, 0.438, 0.021, 0.031, 0.01);
+          rod(
+            brow,
+            fur,
+            [s * 0.039, -0.02, 0.096],
+            [s * 0.315, 0.083, -0.084],
+            0.054,
+            0.073,
+          );
+          oval(head, 0x926052, s * 0.093, -0.104, 0.57, 0.113, 0.082, 0.105);
+          for (let j = 0; j < 30; j++) {
+            let f = j / 30,
+              x = 0.13 + f * 0.17;
+            rod(
+              jaw,
+              j % 3 ? nut : fur,
+              [s * x * 0.57, -0.16, 0.26 - 0.4 * x],
+              [s * x * 0.63, -0.24 - 0.095 * Math.sin(j * 27), 0.34 - 0.4 * x],
+              0.032,
+              0.001,
+              5,
+            );
+          }
+          for (let j = 0; j < 45; j++) {
+            let f = j / 45;
+            rod(
+              head,
+              j % 3 ? fur : 0x795145,
+              [s * (0.19 + 0.125 * f), 0.104, 0.37 - 0.18 * f],
+              [
+                s * (0.278 + 0.15 * f),
+                0.179 + 0.049 * Math.cos(j * 8),
+                0.227 - 0.24 * f,
+              ],
+              0.028,
+              0.001,
+              5,
+            );
+          }
+        }
+        chest.add(head);
+        head.position.set(0, 1.17, 0.55);
+        lathe(
+          chest,
+          fur,
+          0,
+          0,
+          0,
+          [
+            [-0.32, 0.23, 0.23],
+            [0, 0.456, 0.356],
+            [0.35, 0.43, 0.32],
+            [0.74, 0.67, 0.5],
+            [1.12, 0.68, 0.54, -0.055],
+            [1.44, 0.49, 0.42, -0.14],
+            [1.58, 0.12, 0.22, -0.16],
+          ],
+          20,
+        );
+        for (let j = 0; j < 500; j++) {
+          let q = rand() * PI * 2,
+            y = rand() * 0.97 + 0.54,
+            r = 0.64 - Math.abs(0.96 - y) * 0.46;
+          let x = Math.sin(q) * r,
+            z = Math.cos(q) * r * 0.8 - 0.09;
+          rod(
+            chest,
+            [fur, nut, 0x684638, 0x392728][j % 4],
+            [x, y, z],
+            [x * 1.18, y - 0.12 - rand() * 0.2, z * 1.12 - 0.085],
+            0.036 + rand() * 0.046,
+            0.001,
+            4,
+          );
+        }
+        // Mantle in separate torn panels
+        let cape = joint(chest, 0, 1.16, -0.33);
+        tails.push(cape);
+        for (let j = -10; j <= 10; j++) {
+          let a = j * 0.094,
+            l = 1.74 + rand() * 0.43;
+          let pos = (w, k) => [
+            w * (0.67 + k * 0.47),
+            -k * l,
+            -0.13 - 0.73 * k + 0.44 * w * w + 0.055 * Math.sin(29 * w),
+          ];
+          for (let i = 0; i < 7; i++) {
+            let k = i / 7,
+              v = (i + 1) / 7,
+              A = pos(a, k),
+              B = pos(a + 0.097, k),
+              C = pos(a + 0.097, v),
+              D = pos(a, v);
+            let color = j % 4 ? blood : 0x400f1b;
+            tri(cape, color, A, B, C);
+            tri(cape, color, A, C, D);
+            if (j % 5 === 0) rod(cape, bronze, A, D, 0.009);
+          }
+        }
+        for (let s of [-1, 1]) {
+          let l = joint(body, s * 0.315, 1, 0);
+          limbs.push(l);
+          let knee = [s * 0.26, -0.355, 0.29],
+            heel = [s * 0.316, -0.721, -0.126],
+            ankle = [s * 0.36, -0.91, 0.14];
+          rod(l, fur, [0, 0.04, 0], knee, 0.238, 0.164);
+          rod(l, fur, knee, heel, 0.182, 0.092);
+          rod(l, hide, heel, ankle, 0.089, 0.106);
+          oval(l, hide, ...ankle, 0.146, 0.077, 0.149);
+          for (let j = -1; j <= 1; j++) {
+            let v = [s * 0.36 + j * 0.119, -0.936, 0.41 - Math.abs(j) * 0.045];
+            rod(l, hide, ankle, v, 0.066, 0.042);
+            rod(
+              l,
+              white,
+              v,
+              [v[0] + 0.025 * j, -0.99, v[2] + 0.093],
+              0.044,
+              0.002,
+            );
+          }
+          oval(chest, fur, s * 0.744, 0.736, 0.133, 0.241, 0.317, 0.212);
+          oval(chest, nut, s * 0.852, 0.486, 0.213, 0.193, 0.169, 0.197);
+          oval(l, fur, s * 0.114, -0.143, 0.145, 0.268, 0.269, 0.235);
+          let elbow = [s * 0.862, 0.49, 0.214],
+            palm = [s * 0.663, 0.354 - s * 0.128, 0.94];
+          rod(chest, fur, [s * 0.53, 1.013, 0], elbow, 0.261, 0.158);
+          rod(chest, hide, elbow, palm, 0.178, 0.097);
+          for (let j = 0; j < 3; j++)
+            rod(
+              chest,
+              j === 1 ? bronze : nut,
+              [s * (0.754 - j * 0.014), 0.42 - s * 0.071, 0.601 + j * 0.061],
+              [s * (0.735 - j * 0.014), 0.411 - s * 0.081, 0.663 + j * 0.061],
+              0.148 - j * 0.009,
+            );
+          oval(chest, hide, ...palm, 0.144, 0.139, 0.103);
+          for (let j = -2; j <= 1; j++) {
+            let x = palm[0] + j * 0.057,
+              y = 0.354 - x * 0.193;
+            rod(
+              chest,
+              hide,
+              [x, y + 0.053, 0.95],
+              [x, y - 0.063, 1.055],
+              0.043,
+              0.04,
+            );
+            rod(
+              chest,
+              white,
+              [x, y - 0.063, 1.055],
+              [x, y - 0.138, 1.003],
+              0.032,
+              0.002,
+            );
+          }
+          for (let j = 0; j < (s === 1 ? 3 : 1); j++) {
+            let x = s * (0.56 + j * 0.076),
+              y = 1.18 - j * 0.101;
+            lathe(chest, s === 1 ? mail : nut, x, y, 0, [
+              [-0.15, 0.338, 0.38],
+              [0.042, 0.287, 0.31],
+              [0.157, 0.154, 0.195],
+              [0.201, 0, 0],
+            ]);
+            lathe(chest, bronze, x, y, 0, [
+              [-0.163, 0.345, 0.388],
+              [-0.126, 0.341, 0.382],
+            ]);
+            for (let i = 0; i < 5; i++)
+              oval(
+                chest,
+                brass,
+                x + 0.318 * Math.sin(i * 0.54),
+                y - 0.102,
+                0.36 * Math.cos(i * 0.54),
+                0.025,
+                0.025,
+                0.025,
+                6,
+              );
+          }
+          oval(head, fur, s * 0.33, 0.162, -0.083, 0.18, 0.205, 0.094);
+          oval(head, hide, s * 0.348, 0.165, -0.025, 0.136, 0.15, 0.063);
+          for (let j = 0; j < 50; j++) {
+            let y = rand() * 0.4 - 0.24,
+              z = rand() * 0.28;
+            rod(
+              head,
+              [nut, fur, 0x694837][j % 3],
+              [s * 0.246, y, z],
+              [s * (0.32 + rand() * 0.174), y - 0.11 - rand() * 0.17, z - 0.13],
+              0.049,
+              0.003,
+              4,
+            );
+          }
+          rod(
+            head,
+            white,
+            [s * 0.062, -0.131, 0.659],
+            [s * 0.046, -0.318, 0.72],
+            0.051,
+            0.025,
+          );
+          for (let j = 0; j < 5; j++) {
+            rod(
+              head,
+              white,
+              [s * 0.138, -0.15, 0.52 - j * 0.042],
+              [s * 0.136, -0.218, 0.549 - j * 0.042],
+              0.024,
+              0.001,
+            );
+            rod(
+              head,
+              0xc1a995,
+              [s * 0.13, -0.095, 0.56],
+              [s * (0.49 + j * 0.041), -0.22 + j * 0.056, 0.68 - j * 0.067],
+              0.005,
+              0.001,
+              4,
+            );
+          }
+        }
+        oval(head, fur, 0, 0.02, 0.056, 0.372, 0.349, 0.393, 18);
+        oval(head, black, 0, -0.219, 0.38, 0.186, 0.121, 0.28);
+        rod(head, fur, [0, 0.01, 0.18], [0, -0.073, 0.696], 0.257, 0.115, 16);
+        oval(head, hide, 0, -0.069, 0.697, 0.127, 0.082, 0.093);
+        lathe(
+          head,
+          bronze,
+          0,
+          0,
+          0,
+          [
+            [0.265, 0.342, 0.342],
+            [0.387, 0.386, 0.386],
+          ],
+          18,
+        );
+        oval(head, fur, 0, 0.32, 0, 0.35, 0.083, 0.35);
+        for (let j = 0; j < 13; j++) {
+          let a = (j * 2 * PI) / 13,
+            h = 0.44 + 0.26 * rand();
+          let peak = (u, v) => {
+            let b = a + (u - 0.5) * 0.48 * (1 - v),
+              r = 0.38 + 0.047 * v;
+            return [r * Math.sin(b), 0.36 + v * (h - 0.36), r * Math.cos(b)];
+          };
+          clothPanel(head, j % 2 ? bronze : iron, 6, 5, peak);
+          arc(head, brass, (t) => peak(0.5, t), 0.009, 5);
+          oval(
+            head,
+            j % 3 ? iron : 0x8f1c14,
+            0.39 * Math.sin(a),
+            0.341,
+            0.39 * Math.cos(a),
+            0.031,
+            0.041,
+            0.029,
+          );
+        }
+        for (let s of [-1, 1]) {
+          for (let i = 0; i < 460; i++) {
+            let a = rand() * 2.7 - 0.45,
+              y = 0.29 + rand() * 0.68,
+              r = 0.676 - 0.33 * Math.abs(0.78 - y),
+              x = s * Math.cos(a) * r,
+              z = 0.49 * Math.sin(a);
+            let c = [0x392e29, 0x695042, 0x2c2320, 0x84634c][i % 4];
+            tri(
+              chest,
+              c,
+              [x, y, z],
+              [x + 0.058 * s, y + 0.04, z + 0.029],
+              [x * 1.25, y - 0.21 - rand() * 0.23, z * 1.32 - 0.116],
+            );
+          }
+          for (let i = 0; i < 220; i++) {
+            let a = rand() * 2.6 - 0.47,
+              y = 0.215 - rand() * 0.4,
+              x = s * (0.33 - 0.31 * y * y) * Math.cos(a),
+              z = 0.384 * Math.sin(a) + 0.041;
+            tri(
+              head,
+              [0x503a32, 0x98735a, 0x322526][i % 3],
+              [x, y, z],
+              [x + 0.024 * s, y + 0.017, z],
+              [x * 1.39, y - 0.1 - rand() * 0.226, z - 0.104],
+            );
+          }
+          for (let j = 0; j < 6; j++)
+            arc(
+              chest,
+              j % 2 ? nut : bronze,
+              (t) => [
+                s * (0.79 + 0.146 * Math.cos(t * 2 * PI)),
+                0.422 + 0.155 * Math.sin(t * 2 * PI) - s * 0.06,
+                0.41 + 0.077 * j,
+              ],
+              0.013,
+            );
+          for (let j = 0; j < 4; j++)
+            arc(
+              head,
+              hide,
+              (t) => [
+                s * (0.072 + 0.229 * t),
+                0.14 + 0.034 * j + 0.028 * Math.sin(PI * t),
+                0.416 - 0.215 * t * t - 0.018 * j,
+              ],
+              0.012,
+            );
+        }
+        for (let i = -7; i <= 7; i++)
+          ring(
+            chest,
+            i % 2 ? bronze : iron,
+            i * 0.078,
+            0.683 + i * i * 0.009,
+            0.57 - 0.0037 * i * i,
+            0.064,
+            0.019,
+            i % 2 ? 0.94 : 0,
+          );
+        rod(chest, nut, [0, -0.047, 0], [0, 0.126, 0], 0.481, 0.453, 16);
+        for (let j = -4; j <= 4; j++) {
+          let flap = (u, t) => {
+            let a = (j + u - 0.5) * 0.291;
+            return [
+              (0.46 + 0.19 * t) * Math.sin(a),
+              0.065 -
+                t * (0.431 + 0.179 * Math.cos(j) + 0.043 * Math.sin(11 * u)),
+              (0.5 + 0.137 * t) * Math.cos(a),
+            ];
+          };
+          clothPanel(chest, j % 2 ? blood : nut, 10, 8, flap);
+          arc(chest, bronze, (t) => flap(0.04, t), 0.007);
+          oval(chest, brass, ...flap(0.5, 0.06), 0.022, 0.022, 0.022);
+        }
+        key(chest, 0.0, 0.051, 0.547, -1);
+        for (let s of [-1, 1]) {
+          oval(chest, hide, s * 0.862, 0.49, 0.214, 0.17, 0.173, 0.187);
+          oval(
+            limbs[s < 0 ? 0 : 1],
+            fur,
+            s * 0.26,
+            -0.355,
+            0.29,
+            0.175,
+            0.179,
+            0.18,
+          );
+          oval(
+            limbs[s < 0 ? 0 : 1],
+            hide,
+            s * 0.316,
+            -0.721,
+            -0.126,
+            0.098,
+            0.105,
+            0.1,
+          );
+          oval(head, 0x351812, s * 0.072, -0.046, 0.763, 0.026, 0.015, 0.015);
+          for (let j = 0; j < 148; j++) {
+            let a = rand() * PI * 2,
+              q = rand(),
+              x = s * (0.86 - 0.195 * q),
+              z = 0.23 + 0.64 * q;
+            rod(
+              chest,
+              j % 3 ? 0x58342c : 0x3f2823,
+              [
+                x + 0.108 * Math.sin(a),
+                0.49 - 0.14 * q - s * 0.13 * q + 0.098 * Math.cos(a),
+                z,
+              ],
+              [
+                x + 0.165 * Math.sin(a),
+                0.39 - 0.14 * q - s * 0.13 * q + 0.14 * Math.cos(a),
+                z - 0.088,
+              ],
+              0.028,
+              0.001,
+              3,
+            );
+          }
+          for (let j = 0; j < 4; j++)
+            rod(
+              chest,
+              s === 1 ? silver : nut,
+              [s * (0.527 + j * 0.084), 1.24, 0.022],
+              [s * (0.576 + j * 0.115), 1.64 - j * 0.094, -0.114],
+              0.082,
+              0.003,
+            );
+          for (let j = 0; j < 140; j++) {
+            let y = rand() * 0.4 + 0.23,
+              x = s * rand() * 0.38,
+              z = 0.35 + 0.145 * (y - 0.23) - x * x * 0.95;
+            rod(
+              chest,
+              j % 4 ? 0x503628 : 0x775748,
+              [x, y, z],
+              [x * 1.26, y - 0.172 * rand() - 0.056, z + 0.044],
+              0.039,
+              0.001,
+              4,
+            );
+          }
+        }
+        for (let j = -6; j <= 6; j++)
+          ring(
+            chest,
+            bronze,
+            j * 0.093,
+            0.48 + j * j * 0.013,
+            0.492 - j * j * 0.003,
+            0.082,
+            0.022,
+            j % 2 ? 0.9 : 0,
+          );
+        for (let i = 0; i < 28; i++) {
+          let a = (i * PI) / 14;
+          rod(
+            head,
+            brass,
+            [0.365 * Math.sin(a), 0.346, 0.365 * Math.cos(a)],
+            [0.381 * Math.sin(a), 0.367, 0.381 * Math.cos(a)],
+            0.013,
+          );
+        }
+        let t = joint(body, 0, 0.87, -0.26);
+        for (let i = 0; i < 18; i++) {
+          let a = joint(t, 0, 0, i ? -0.145 : 0);
+          tails.push(a);
+          rod(
+            a,
+            i % 2 ? hide : 0x70403b,
+            [0, 0, 0],
+            [0, 0, -0.156],
+            0.119 - i * 0.0058,
+            0.11 - i * 0.0058,
+          );
+          t = a;
+        }
+        // Both hands and the axe share the same rigid coordinate frame.
+        let haft = joint(chest, 0, 0.354, 0.94);
+        haft.rotation.z = -0.191;
+        rod(haft, 0x4d3021, [-1.52, 0, 0], [1.041, 0, 0], 0.061, 0.061, 12);
+        for (let x of [-1.39, -1.167, -0.934, -0.44, 0.42, 0.88, 1.02])
+          rod(haft, bronze, [x - 0.031, 0, 0], [x + 0.031, 0, 0], 0.087);
+        let outline = [
+          [-0.98, 0.152],
+          [-1.592, 0.137],
+          [-1.802, 0.35],
+          [-1.878, 0.012],
+          [-1.81, -0.301],
+          [-1.622, -0.57],
+          [-1.305, -0.747],
+          [-0.916, -0.796],
+          [-0.667, -0.751],
+          [-0.964, -0.563],
+          [-1.124, -0.336],
+          [-1.13, -0.142],
+          [-0.98, -0.126],
+        ];
+        for (let i = 0; i < outline.length; i++) {
+          let A = outline[i],
+            B = outline[(i + 1) % outline.length];
+          for (let s of [-1, 1]) {
+            let a = [...A, s * 0.039],
+              b = [...B, s * 0.039];
+            tri(haft, iron, a, b, [-1.36, -0.21, s * 0.096]);
+            if (i >= 2 && i < 8) rod(haft, silver, a, b, 0.023);
+          }
+          tri(haft, mail, [...A, -0.04], [...A, 0.04], [...B, 0.04]);
+          tri(haft, mail, [...A, -0.04], [...B, -0.04], [...B, 0.04]);
+        }
+        for (let j = 0; j < 4; j++)
+          oval(
+            haft,
+            bronze,
+            -1.28 - j * 0.082,
+            -0.054,
+            0.076,
+            0.028,
+            0.028,
+            0.031,
+          );
+      } else if (beast) {
+        let hide = wyrm
+          ? 0x772821
+          : rat
+            ? 0x614139
+            : wolf
+              ? 0x465469
+              : spider
+                ? 0x352342
+                : 0x394754;
+        head.position.set(0, spider ? 0.64 : 1.03, 0.66);
+        oval(body, hide, 0, 0.87, -0.17, 0.55, 0.54, 0.87);
+        oval(body, spider ? 0x21182f : hide, 0, 0.83, -0.73, 0.51, 0.51, 0.58);
+        if (wolf || wyrm) {
+          head.position.set(0, wyrm ? 1.68 : 1.23, wyrm ? 0.87 : 0.77);
+          let fur = wyrm ? 0x8b291d : 0x506583,
+            lightfur = wyrm ? 0xe99b45 : 0xabbfce;
+          rod(
+            body,
+            fur,
+            [0, 0.83, 0.24],
+            [0, head.position.y, head.position.z],
+            0.52,
+            0.36,
+          );
+          oval(head, fur, 0, 0, 0, 0.4, 0.42, 0.45);
+          oval(head, black, 0, -0.19, 0.47, 0.24, 0.108, 0.39);
+          oval(head, lightfur, 0, -0.265, 0.46, 0.199, 0.076, 0.369);
+          oval(head, fur, 0, -0.074, 0.465, 0.229, 0.14, 0.384);
+          oval(head, black, 0, -0.05, 0.803, 0.157, 0.09, 0.115);
+          for (let s of [-1, 1]) {
+            rod(
+              head,
+              fur,
+              [s * 0.248, 0.2, -0.045],
+              [s * 0.399, 0.702, -0.25],
+              0.201,
+              0.003,
+              5,
+            );
+            rod(
+              head,
+              wyrm ? brass : black,
+              [s * 0.258, 0.312, 0.044],
+              [s * 0.39, 0.655, -0.216],
+              0.117,
+              0.005,
+              4,
+            );
+            rod(
+              head,
+              black,
+              [s * 0.08, 0.073, 0.411],
+              [s * 0.306, 0.152, 0.234],
+              0.064,
+              0.046,
+            );
+            rod(
+              head,
+              wyrm ? eye : 0x49eeff,
+              [s * 0.101, 0.047, 0.425],
+              [s * 0.272, 0.093, 0.307],
+              0.033,
+              0.019,
+            );
+            for (let j = 0; j < 5; j++) {
+              rod(
+                head,
+                j % 2 ? lightfur : fur,
+                [s * 0.25, 0.14 - j * 0.068, 0],
+                [s * (0.63 - 0.04 * j), 0.14 - j * 0.124, -0.298],
+                0.16,
+                0.004,
+                5,
+              );
+              rod(
+                head,
+                white,
+                [s * 0.181, -0.144, 0.695 - j * 0.079],
+                [s * 0.19, j === 0 ? -0.349 : -0.228, 0.69 - j * 0.08],
+                0.037,
+                0.002,
+                5,
+              );
+            }
+            if (wyrm) {
+              rod(
+                head,
+                brass,
+                [s * 0.22, 0.19, 0.02],
+                [s * 0.54, 0.45, -0.38],
+                0.14,
+                0.106,
+              );
+              rod(
+                head,
+                white,
+                [s * 0.54, 0.45, -0.38],
+                [s * 0.5, 0.88, -0.78],
+                0.107,
+                0.003,
+              );
+              for (let j = 0; j < 4; j++)
+                rod(
+                  body,
+                  brass,
+                  [0, 1.28 - j * 0.14, 0.82 - j * 0.12],
+                  [0, 1.34 - j * 0.14, 0.93 - j * 0.12],
+                  0.219,
+                  0.225,
+                );
+            }
+            for (let j = 0; j < 7; j++)
+              rod(
+                body,
+                j % 2 ? fur : lightfur,
+                [s * 0.31, 1.18 - j * 0.071, 0.445],
+                [s * 0.52, 1.06 - j * 0.11, 0.004],
+                0.147,
+                0.004,
+              );
+          }
+          for (let i = 0; i < 8; i++)
+            rod(
+              body,
+              wyrm ? brass : fur,
+              [0, 1.35 - i * 0.036, 0.4 - i * 0.19],
+              [0, 1.79 - i * 0.055, 0.16 - i * 0.19],
+              0.165,
+              0.003,
+            );
+        } else if (spider) {
+          oval(head, 0x211227, 0, 0, 0, 0.417, 0.315, 0.333);
+          oval(body, 0x382848, 0, 1.13, -0.56, 0.73, 0.764, 0.844);
+          for (let s of [-1, 1]) {
+            for (let j = 0; j < 4; j++) {
+              oval(
+                head,
+                eye,
+                s * (0.078 + j * 0.084),
+                0.04 + 0.107 * Math.sin(j),
+                0.318 - j * 0.047,
+                0.069,
+                0.078,
+                0.073,
+              );
+              rod(
+                body,
+                0xdc2540,
+                [s * 0.25, 1.79 - j * 0.075, -0.48 + j * 0.16],
+                [s * 0.58, 1.55 - j * 0.084, -0.65 + j * 0.16],
+                0.061,
+                0.011,
+              );
+            }
+            rod(
+              head,
+              white,
+              [s * 0.21, -0.1, 0.2],
+              [s * 0.28, -0.23, 0.55],
+              0.123,
+              0.076,
+            );
+            rod(
+              head,
+              white,
+              [s * 0.28, -0.23, 0.55],
+              [s * 0.12, -0.48, 0.64],
+              0.076,
+              0.003,
+            );
+          }
+        } else {
+          oval(head, hide, 0, 0, 0, 0.455, 0.41, 0.48);
+          oval(head, rat ? 0xa87460 : hide, 0, -0.112, 0.4, 0.278, 0.195, 0.33);
+          oval(head, black, 0, -0.08, 0.69, 0.139, 0.1, 0.105);
+          for (let s of [-1, 1]) {
+            if (rat) {
+              oval(head, hide, s * 0.38, 0.256, -0.09, 0.216, 0.226, 0.106);
+              oval(
+                head,
+                0xb0615d,
+                s * 0.38,
+                0.256,
+                -0.018,
+                0.155,
+                0.163,
+                0.064,
+              );
+            } else if (!spider)
+              rod(
+                head,
+                hide,
+                [s * 0.29, 0.19, -0.07],
+                [s * 0.44, 0.74, -0.29],
+                0.19,
+                0.008,
+              );
+            oval(head, black, s * 0.248, 0.055, 0.347, 0.131, 0.104, 0.085);
+            oval(head, eye, s * 0.25, 0.055, 0.398, 0.088, 0.066, 0.052);
+            oval(head, white, s * 0.25, 0.075, 0.441, 0.024, 0.022, 0.014);
+            rod(
+              head,
+              white,
+              [s * 0.17, -0.163, 0.58],
+              [s * 0.137, -0.44, 0.66],
+              0.075,
+              0.004,
+            );
+            if (rat)
+              for (let j = -1; j <= 1; j++)
+                rod(
+                  head,
+                  0xcdad87,
+                  [s * 0.17, -0.16, 0.6],
+                  [s * 0.66, -0.17 + j * 0.09, 0.61 + j * 0.09],
+                  0.012,
+                  0.002,
+                  4,
+                );
+            if (spider)
+              for (let j = 0; j < 3; j++)
+                oval(
+                  head,
+                  eye,
+                  s * (0.07 + j * 0.08),
+                  0.19,
+                  0.377 - j * 0.04,
+                  0.049,
+                  0.05,
+                  0.052,
+                );
+          }
+        }
+        for (let s of [-1, 1]) {
+          for (let j = 0; j < (spider ? 4 : 2); j++) {
+            let l = joint(
+              body,
+              s * 0.35,
+              0.81,
+              0.4 - j * (spider ? 0.32 : 1.1),
+            );
+            limbs.push(l);
+            let k = [
+                s * (spider ? 0.64 : 0.18),
+                spider ? 0.42 : -0.31,
+                spider ? 0.38 - j * 0.26 : j ? 0.14 : -0.12,
+              ],
+              f = [
+                s * (spider ? 0.94 : 0.15),
+                -0.74,
+                spider ? 0.82 - j * 0.51 : 0.09,
+              ];
+            rod(l, hide, [0, 0, 0], k, spider ? 0.11 : 0.21, 0.128);
+            rod(l, iron, k, f, 0.126, 0.021);
+            oval(l, spider ? red : hide, ...k, 0.13, 0.14, 0.14);
+            if (!spider)
+              for (let i = -1; i <= 1; i++)
+                oval(
+                  l,
+                  0x987060,
+                  f[0] + i * 0.074,
+                  -0.737,
+                  0.133,
+                  0.064,
+                  0.075,
+                  0.16,
+                );
+          }
+          if (rat)
+            for (let j = 0; j < 7; j++)
+              rod(
+                body,
+                boss ? iron : hide,
+                [s * 0.32, 1.11, 0.47 - j * 0.106],
+                [s * 0.63, 1.39 - j * 0.04, 0.22 - j * 0.13],
+                0.135,
+                0.001,
+                5,
+              );
+          if (wyrm) {
+            let wing = joint(body, s * 0.35, 1.15, 0);
+            arms.push(wing);
+            let a = [s * 1.28, 1.59, -0.22];
+            rod(wing, hide, [0, 0, 0], a, 0.124, 0.073);
+            rod(wing, brass, a, [s * 1.45, 1.88, -0.24], 0.086, 0.002);
+            let last = [0, 0, 0];
+            for (let k = 0; k < 5; k++) {
+              let b = [
+                s * (0.42 + k * 0.472),
+                0.04 + k * 0.219,
+                -1.27 + k * 0.191,
+              ];
+              let dip = [
+                (b[0] + last[0]) * 0.5,
+                (b[1] + last[1]) * 0.5 + 0.19,
+                (b[2] + last[2]) * 0.5,
+              ];
+              tri(wing, 0xa6361f, last, a, dip);
+              tri(wing, 0x722032, dip, a, b);
+              rod(wing, hide, a, b, 0.067, 0.013);
+              last = b;
+            }
+          }
+        }
+        if (!spider) {
+          let parent = joint(body, 0, 0.8, -1);
+          for (let k = 0; k < 8; k++) {
+            let a = joint(parent, 0, 0, k ? -0.18 : 0);
+            tails.push(a);
+            rod(
+              a,
+              rat ? 0xb27064 : hide,
+              [0, 0, 0],
+              [0, 0, -0.19],
+              (9 - k) * (rat ? 0.013 : 0.027),
+              (8 - k) * (rat ? 0.013 : 0.027),
+            );
+            parent = a;
+          }
+        }
+        if (rat && (boss || elite)) crown(head, 0.32, 0.31);
+      } else {
+        let skin = gob
+          ? 0x71804a
+          : /orc|troll|ogre|brute/.test(id)
+            ? 0x627946
+            : 0xa69273;
+        let bulky = /orc|troll|ogre|golem|brute|minotaur/.test(id);
+        let metal = gob
+          ? 0x4b301f
+          : knight
+            ? 0x4e5157
+            : mage
+              ? 0x36254f
+              : bulky
+                ? 0x574a47
+                : iron;
+        let cape = joint(body, 0, 1.68, -0.28);
+        tails.push(cape);
+        if (knight) {
+          head.scale.set(0.84, 0.93, 0.91);
+          head.position.y = 2.08;
+          let mantle = (u, t) => {
+            let a = u * 2 - 1;
+            return [
+              a * (0.52 + 0.31 * t),
+              -t * (1.52 + 0.09 * Math.sin(16 * a) + 0.043 * Math.sin(53 * a)),
+              0.24 * a * a - 0.12 - 0.39 * t + 0.064 * Math.cos(17 * a + t),
+            ];
+          };
+          clothPanel(cape, cloak, 66, 15, mantle);
+          for (let s of [-1, 1]) {
+            let flap = (u, t) => [
+              s * (0.018 + 0.244 * u + t * (0.09 * u + 0.03)),
+              1.06 - t * (0.81 - 0.19 * u + 0.038 * Math.cos(u * 18)),
+              0.32 + 0.109 * t - 0.125 * u * u + 0.025 * Math.cos(13 * u + t),
+            ];
+            clothPanel(body, cloak, 22, 10, flap);
+            arc(body, brass, (t) => flap(0.08, t), 0.006);
+            arc(cape, brass, (t) => mantle(s > 0 ? 0.98 : 0.02, t), 0.006);
+          }
+        } else
+          for (let j = 0; j <= 18; j++) {
+            let a = (j - 9) / 9,
+              h = -1.37 + 0.16 * Math.abs(a) + 0.086 * Math.sin(j * 4);
+            let edge = (k) => [
+              a * (0.38 + 0.26 * k),
+              k * h,
+              -k * 0.37 - 0.066 * Math.cos(j * 1.64) + 0.18 * a * a,
+            ];
+            if (j)
+              for (let k = 0; k < 4; k++) {
+                let L = cape.userData.prev,
+                  A = L[k],
+                  B = L[k + 1],
+                  C = edge((k + 1) / 4),
+                  D = edge(k / 4);
+                let col = j === 1 || j === 18 ? brass : cloak;
+                tri(cape, col, A, B, C);
+                tri(cape, col, A, C, D);
+              }
+            cape.userData.prev = [0, 0.25, 0.5, 0.75, 1].map(edge);
+          }
+        for (let s of [-1, 1]) {
+          let l = joint(body, s * 0.184, 0.91, 0);
+          limbs.push(l);
+          rod(l, iron, [0, 0, 0], [s * 0.044, -0.431, 0.039], 0.183, 0.133);
+          l.position.y += 0.074;
+          l.scale.y = 1.08;
+          let shin = joint(l, s * 0.044, -0.38, 0.04);
+          shin.name = s < 0 ? "leftKnee" : "rightKnee";
+          rod(shin, iron, [0, 0, 0], [s * 0.021, -0.38, -0.03], 0.14, 0.124);
+          rod(shin, metal, [0, -0.39, -0.04], [0, 0.02, 0], 0.116, 0.17);
+          oval(shin, metal, s * 0.006, -0.007, 0.095, 0.149, 0.153, 0.106);
+          for (let d of [-1, 1]) {
+            rod(
+              shin,
+              brass,
+              [0, 0.078, 0.197],
+              [d * 0.133, 0.015, 0.139],
+              0.016,
+              0.009,
+            );
+            rod(
+              shin,
+              silver,
+              [0, -0.124, 0.16],
+              [d * 0.133, 0.015, 0.139],
+              0.017,
+              0.008,
+            );
+          }
+          rod(
+            shin,
+            brass,
+            [0, -0.129, 0.138],
+            [0, -0.312, 0.095],
+            0.014,
+            0.008,
+          );
+          lathe(
+            shin,
+            black,
+            s * 0.016,
+            -0.41,
+            0.067,
+            [
+              [-0.118, 0.158, 0.269],
+              [-0.073, 0.162, 0.271],
+              [-0.037, 0.157, 0.264],
+            ],
+            12,
+          );
+          lathe(
+            shin,
+            iron,
+            s * 0.016,
+            -0.41,
+            0.067,
+            [
+              [-0.075, 0.161, 0.267],
+              [-0.012, 0.149, 0.246],
+              [0.09, 0.126, 0.137, -0.092],
+            ],
+            12,
+          );
+          rod(
+            shin,
+            brass,
+            [s * 0.016, -0.34, -0.04],
+            [s * 0.016, -0.305, -0.04],
+            0.128,
+            0.13,
+          );
+          for (let i = 0; i < 4; i++) {
+            let z = 0.067 + i * 0.065,
+              y = -0.334 - i * 0.028,
+              w = 0.15 - i * 0.013;
+            oval(shin, metal, s * 0.016, y - 0.031, z, w, 0.053, 0.081);
+            rod(
+              shin,
+              i ? iron : brass,
+              [s * 0.016 - w * 0.79, y - 0.016, z + 0.02],
+              [s * 0.016 + w * 0.79, y - 0.016, z + 0.02],
+              0.013,
+              0.013,
+            );
+          }
+          let arm = joint(body, s * 0.465, 1.59, 0);
+          arms.push(arm);
+          rod(arm, black, [0, 0, 0], [s * 0.119, -0.44, 0.022], 0.139, 0.136);
+          rod(
+            arm,
+            metal,
+            [s * 0.119, -0.44, 0.022],
+            [s * 0.137, -0.66, 0.262],
+            0.16,
+            0.12,
+          );
+          oval(arm, black, s * 0.137, -0.68, 0.29, 0.116, 0.12, 0.116);
+          for (let i = 0; i < 4; i++) {
+            let y = 0.097 - i * 0.094;
+            let shell = (u, v) => {
+              let a = u * PI * 2,
+                r =
+                  0.151 +
+                  0.101 * Math.sqrt(v) +
+                  0.025 * Math.min(1, i) -
+                  0.008 * i;
+              return [
+                s * (0.019 * i + r * Math.sin(a)),
+                y -
+                  0.12 * v +
+                  0.074 * Math.sin(a) * (1 - i * 0.19) +
+                  0.072 * (1 - v) ** 2,
+                (0.29 * Math.cos(a) * r) / 0.24,
+              ];
+            };
+            clothPanel(arm, i % 2 ? iron : metal, 32, 5, shell);
+            arc(arm, i === 0 ? brass : silver, (t) => shell(t, 1), 0.008, 32);
+            for (let j = 0; j < 5; j++)
+              oval(
+                arm,
+                brass,
+                ...shell(0.079 * j, 0.81),
+                0.014,
+                0.014,
+                0.014,
+                7,
+              );
+          }
+          oval(arm, metal, 0, 0.09, 0, 0.224, 0.147, 0.243);
+          for (let i = 0; i < 4; i++)
+            rod(
+              arm,
+              iron,
+              [s * (0.066 + 0.045 * i), -0.63, 0.32],
+              [s * (0.066 + 0.045 * i), -0.737, 0.38],
+              0.033,
+              0.026,
+            );
+          if (!knight && !gob)
+            for (let i = 0; i < 3; i++)
+              rod(
+                arm,
+                white,
+                [s * i * 0.076, 0.08, i * 0.085 - 0.1],
+                [s * (0.26 + i * 0.076), 0.39 - i * 0.07, i * 0.12 - 0.15],
+                0.073,
+                0.004,
+              );
+        }
+        lathe(body, metal, 0, 0, 0, [
+          [0.87, 0.34, 0.235],
+          [1.16, 0.306, 0.226],
+          [1.48, 0.461, 0.323],
+          [1.64, 0.427, 0.276],
+          [1.77, 0.231, 0.19],
+        ]);
+        for (let k = 0; k < 4; k++) {
+          let y = 0.72 + k * 0.105,
+            r = 0.437 - k * 0.028;
+          lathe(body, iron, 0, y, 0, [
+            [0, r, 0.31],
+            [0.1, r - 0.03, 0.285],
+          ]);
+          lathe(body, k === 3 ? brass : metal, 0, y, 0, [
+            [0, r + 0.01, 0.321],
+            [0.022, r + 0.01, 0.321],
+          ]);
+        }
+        if (knight) {
+          // Crossed belts, gorget and cowl
+          for (let j = 0; j < 3; j++)
+            lathe(
+              body,
+              j === 2 ? brass : 0x301a14,
+              0,
+              1.06 + j * 0.044,
+              0,
+              [
+                [0, 0.383, 0.344],
+                [j === 2 ? 0.012 : 0.046, 0.38, 0.344],
+              ],
+              28,
+            );
+          for (let i = -4; i <= 4; i++)
+            oval(
+              body,
+              brass,
+              0.38 * Math.sin(i * 0.31),
+              1.102,
+              0.344 * Math.cos(i * 0.31),
+              0.013,
+              0.013,
+              0.013,
+            );
+          for (let j = 0; j < 4; j++) {
+            let r = 0.48 - j * 0.026;
+            clothPanel(body, j % 2 ? 0x481019 : cloak, 50, 5, (u, v) => {
+              let a = 2 * PI * u,
+                ridge = 0.034 * Math.sin(v * PI);
+              return [
+                (r + ridge) * Math.sin(a),
+                1.58 + j * 0.062 + 0.109 * v - 0.129 * Math.cos(a + 0.51 * j),
+                (0.385 + ridge - 0.009 * j + 0.02 * Math.sin(7 * a)) *
+                  Math.cos(a),
+              ];
+            });
+          }
+          for (let i = 0; i < 14; i++) {
+            let a = i / 13;
+            oval(
+              body,
+              i % 2 ? brass : iron,
+              0.45 - 0.86 * a,
+              1.61 - 0.41 * a,
+              0.256 + 0.125 * Math.sin(a * PI),
+              0.052,
+              0.052,
+              0.031,
+              8,
+            );
+          }
+          lathe(
+            head,
+            black,
+            0,
+            0,
+            0,
+            [
+              [-0.33, 0.181, 0.18],
+              [-0.16, 0.27, 0.285],
+              [0.14, 0.294, 0.317],
+              [0.31, 0.186, 0.19],
+              [0.344, 0, 0],
+            ],
+            28,
+          );
+          for (let s of [-1, 1]) {
+            let mask = (u, t) => [
+              s * u * (0.26 - 0.114 * t),
+              0.038 + 0.049 * u - t * (0.361 - 0.077 * u),
+              0.388 - 0.2 * u ** 1.5 - 0.102 * t,
+            ];
+            clothPanel(head, metal, 20, 12, mask);
+            arc(head, silver, (t) => mask(t, 0), 0.009);
+            arc(head, brass, (t) => mask(0.013, t), 0.008);
+            for (let j = 1; j < 6; j++)
+              arc(
+                head,
+                black,
+                (t) => {
+                  let p = mask(j * 0.117, 0.26 + 0.44 * t);
+                  p[2] += 0.004;
+                  return p;
+                },
+                0.01,
+                4,
+              );
+            rod(
+              head,
+              0x5deeff,
+              [s * 0.045, 0.071, 0.316],
+              [s * 0.19, 0.099, 0.252],
+              0.009,
+              0.004,
+            );
+          }
+          let hood = (u, t) => {
+            let a = (u - 0.5) * 4.59,
+              r = 0.395 - 0.067 * t + 0.022 * Math.sin(8 * a + 2 * t);
+            return [
+              r * Math.sin(a),
+              -0.322 + t * 0.541 - 0.057 * Math.cos(a),
+              -r * Math.cos(a) + 0.137,
+            ];
+          };
+          clothPanel(head, cloak, 64, 12, hood);
+          let hoodTop = (u, t) => {
+            let a = (u - 0.5) * PI,
+              edge = hood(u, 1);
+            return [
+              edge[0] * Math.cos(t * 1.571),
+              edge[1] + 0.265 * Math.sin(t * 1.571) - 0.11 * t * t,
+              edge[2] * (1 - t) + t * -0.16,
+            ];
+          };
+          clothPanel(head, cloak, 64, 16, hoodTop);
+          clothPanel(head, cloak, 32, 10, (u, v) => {
+            let a = (u - 0.5) * PI;
+            return [
+              0.26 * Math.sin(a) * (1 - v),
+              0.206 + 0.186 * Math.cos(a) + 0.044 * Math.sin(PI * v),
+              0.365 + 0.03 * Math.cos(a) - v * 0.525,
+            ];
+          });
+          for (let side of [0, 1]) {
+            let lip = (t) => {
+              let a = (t * PI) / 2;
+              return [
+                (side ? 1 : -1) * 0.264 * Math.cos(a),
+                0.194 + 0.18 * Math.sin(a) - 0.084 * t ** 4,
+                0.351 + 0.072 * Math.sin(a),
+              ];
+            };
+            clothPanel(head, 0x56111c, 22, 14, (u, t) =>
+              lip(u).map((p, i) => p * (1 - t) + hoodTop(side, u)[i] * t),
+            );
+            arc(head, brass, lip, 0.009, 24);
+            arc(head, 0x410a12, (t) => hood(side, t), 0.031);
+          }
+        } else {
+          oval(head, mage ? black : skin, 0, 0, 0, 0.345, 0.352, 0.319);
+          oval(head, mage ? black : skin, 0, -0.144, 0.162, 0.249, 0.18, 0.213);
+          for (let s of [-1, 1]) {
+            if (gob)
+              rod(
+                head,
+                skin,
+                [s * 0.267, 0.026, 0],
+                [s * 0.774, 0.361, -0.123],
+                0.189,
+                0.002,
+              );
+            else
+              rod(
+                head,
+                brass,
+                [s * 0.27, 0.141, 0],
+                [s * 0.496, 0.563, -0.134],
+                0.103,
+                0.009,
+              );
+            rod(
+              head,
+              black,
+              [s * 0.05, 0.03, 0.305],
+              [s * 0.283, 0.135, 0.17],
+              0.061,
+              0.04,
+            );
+            oval(head, eye, s * 0.149, 0.015, 0.288, 0.066, 0.043, 0.03);
+            rod(
+              head,
+              white,
+              [s * 0.163, -0.205, 0.313],
+              [s * 0.197, -0.075, 0.402],
+              0.046,
+              0.002,
+            );
+          }
+          if (gob)
+            rod(head, skin, [0, 0.04, 0.282], [0, -0.133, 0.52], 0.082, 0.015);
+          if (mage)
+            lathe(head, cloak, 0, 0, 0, [
+              [0.06, 0.43, 0.41],
+              [0.31, 0.344, 0.339],
+              [0.634, 0, 0, -0.25],
+            ]);
+        }
+        if (boss || elite) crown(head, 0.285, 0.343);
+        if (knight) {
+          for (let i = 0; i < 16; i++) {
+            let a = (i * PI) / 8;
+            for (let j = 0; j < 3; j++)
+              oval(
+                body,
+                brass,
+                Math.sin(a) * (0.428 - 0.028 * j),
+                0.766 + j * 0.104,
+                Math.cos(a) * 0.311,
+                0.014,
+                0.016,
+                0.014,
+                6,
+              );
+          }
+          for (let j = 0; j < 8; j++)
+            rod(
+              head,
+              iron,
+              [0, 0.226, -0.19],
+              [0, 0.422 - j * 0.054, -0.25 - j * 0.053],
+              0.076,
+              0.022,
+            );
+        }
+        if (gob) {
+          oval(head, skin, 0, -0.136, 0.3, 0.211, 0.052, 0.1);
+          for (let j = 0; j < 3; j++)
+            rod(
+              head,
+              red,
+              [0, 0.28, 0.08 - j * 0.12],
+              [0, 0.52 - j * 0.04, -0.135 - j * 0.12],
+              0.113,
+              0.005,
+            );
+        }
+        let hand = joint(arms[0], -0.137, -0.68, 0.29);
+        if (mage || id === "merchant") {
+          rod(hand, 0x623921, [0, -0.84, 0], [0, 1.37, 0], 0.045);
+          oval(hand, 0x74dfff, 0, 1.48, 0, 0.14, 0.24, 0.14);
+        } else if (/archer/.test(id)) {
+          for (let s of [-1, 1]) {
+            rod(hand, brass, [0, 0, 0.15], [0, s * 0.48, 0.09], 0.047, 0.035);
+            rod(
+              hand,
+              brass,
+              [0, s * 0.48, 0.09],
+              [0, s * 0.76, -0.14],
+              0.036,
+              0.007,
+            );
+          }
+          rod(hand, white, [0, -0.76, -0.14], [0, 0.76, -0.14], 0.006);
+        } else {
+          hand.rotation.x = 0.84;
+          rod(hand, brass, [0, -0.29, 0], [0, 0.273, 0], 0.044);
+          for (let side of [-1, 1]) {
+            arc(
+              hand,
+              brass,
+              (t) => [side * 0.286 * t, 0.163 + 0.094 * t * t, 0],
+              0.024,
+            );
+            oval(hand, iron, side * 0.277, 0.257, 0, 0.033, 0.044, 0.033);
+          }
+          oval(hand, brass, 0, -0.29, 0, 0.074, 0.081, 0.073);
+          oval(hand, brass, 0, 0.166, 0, 0.082, 0.092, 0.071);
+          lathe(
+            hand,
+            silver,
+            0,
+            0,
+            0,
+            [
+              [0.181, 0.069, 0.036],
+              [0.286, 0.097, 0.037],
+              [1.18, 0.054, 0.031],
+              [1.424, 0, 0],
+            ],
+            4,
+          );
+          rod(hand, 0x8aefff, [0, 0.25, 0.04], [0, 1.17, 0.03], 0.012, 0.004);
+        }
+        if (knight || bulky) {
+          let shield = joint(arms[1], 0.137, -0.614, 0.42);
+          let face = (u, t) => [
+            (u - 0.5) * 0.692 * (1 - t ** 2.9),
+            0.46 - t * 1.14 + 0.107 * Math.abs(u - 0.5),
+            0.141 * (1 - (u * 2 - 1) ** 2) + 0.046 * t,
+          ];
+          clothPanel(shield, iron, 32, 24, face);
+          for (let s of [0, 1]) {
+            arc(shield, brass, (t) => face(s, t), 0.023, 26);
+            for (let i = 0; i < 9; i++)
+              oval(
+                shield,
+                silver,
+                ...face(0.09 + 0.82 * s, 0.057 + i * 0.09),
+                0.014,
+                0.014,
+                0.014,
+              );
+            for (let i = 0; i < 6; i++)
+              arc(
+                shield,
+                i % 2 ? brass : silver,
+                (t) =>
+                  face(
+                    0.5 + (s - 0.5) * (0.82 - 0.069 * i) * t,
+                    0.38 + 0.059 * i - 0.24 * t * t,
+                  ),
+                0.014,
+              );
+          }
+          arc(shield, silver, (u) => face(u, 0), 0.019);
+          rod(shield, brass, [0, 0.28, 0.165], [0, -0.47, 0.192], 0.028, 0.005);
+          oval(shield, brass, 0, 0.018, 0.177, 0.083, 0.122, 0.042);
+          oval(shield, cloak, 0, 0.018, 0.206, 0.057, 0.096, 0.028);
+        }
+        body.scale.set(gob ? 0.78 : 0.82, gob ? 0.82 : 1.065, 0.91);
+      }
+      for (let [g, [v, c]] of batches) {
+        let geo = new T.BufferGeometry();
+        geo.setAttribute("position", new T.Float32BufferAttribute(v, 3));
+        geo.setAttribute("color", new T.Float32BufferAttribute(c, 3));
+        geo.computeVertexNormals(); // Blend normals at coincident points while keeping ridges and material boundaries.
+        let normals = geo.attributes.normal,
+          shared = new Map(),
+          uv = [];
+        for (let i = 0; i < v.length; i += 3) {
+          let x = v[i],
+            y = v[i + 1],
+            z = v[i + 2];
+          let key =
+            Math.round(x * 10000) +
+            ":" +
+            Math.round(y * 10000) +
+            ":" +
+            Math.round(z * 10000) +
+            ":" +
+            c[i];
+          let normal = new T.Vector3().fromBufferAttribute(normals, i / 3);
+          if (!shared.has(key)) shared.set(key, []);
+          shared.get(key).push([i / 3, normal]);
+          uv.push((x + 0.47 * z) * 1.7, (y + 0.62 * z) * 1.7);
+        }
+        for (let list of shared.values())
+          for (let [index, N] of list) {
+            let sum = new T.Vector3();
+            for (let [, V] of list) if (V.dot(N) > 0.37) sum.add(V);
+            sum.normalize();
+            normals.setXYZ(index, sum.x, sum.y, sum.z);
+          }
+        geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+        g.add(new T.Mesh(geo));
+      }
+      let nodes = [pivot, body, head, ...limbs, ...arms, ...tails];
+      nodes.forEach((node, i) => (node.name = "j" + i));
+      return {
+        geo: bindPose(
+          root,
+          knight || gob || id === "boss_ratking" ? tails[0] : null,
+        ),
+        root,
+        beast,
+        n: limbs.length,
+        m: arms.length,
+        nodes: nodes.length,
+      };
+    }
+    // Pack the articulated sculpt into a single skinned draw per actor.
+    const surfaces = new T.TextureLoader().load("relic.webp");
+    surfaces.anisotropy = 4;
+    function bindPose(root, cloak) {
+      const bones = [],
+        parts = [],
+        data = {
+          position: [],
+          normal: [],
+          uv: [],
+          color: [],
+          skinIndex: [],
+          skinWeight: [],
+        };
+      root.updateMatrixWorld(true);
+      root.traverse((o) => {
+        if (o.isBone) bones.push(o);
+        if (o.isMesh) parts.push(o);
+      });
+      let hem;
+      if (cloak) {
+        hem = joint(cloak, 0, -0.65, 0);
+        hem.name = "hem";
+        bones.push(hem);
+      }
+      for (let part of parts) {
+        const geo = part.geometry.clone(),
+          j = bones.indexOf(part.parent),
+          fabric = part.parent === cloak;
+        geo.applyMatrix4(part.matrixWorld);
+        for (let name of ["position", "normal", "uv", "color"])
+          for (let v of geo.attributes[name].array) data[name].push(v);
+        for (let i = 0; i < geo.attributes.position.count; i++) {
+          let blend = fabric
+            ? T.MathUtils.smoothstep(
+                -part.geometry.attributes.position.getY(i),
+                0.51,
+                1.42,
+              )
+            : 0;
+          data.skinIndex.push(j, fabric ? bones.length - 1 : 0, 0, 0);
+          data.skinWeight.push(1 - blend, blend, 0, 0);
+        }
+        part.removeFromParent();
+        part.geometry.dispose();
+        part.material.dispose();
+        geo.dispose();
+      }
+      let geo = new T.BufferGeometry();
+      for (let [key, list] of Object.entries(data))
+        geo.setAttribute(
+          key,
+          key === "skinIndex"
+            ? new T.Uint16BufferAttribute(list, 4)
+            : new T.Float32BufferAttribute(
+                list,
+                key === "uv" ? 2 : key === "skinWeight" ? 4 : 3,
+              ),
+        );
+      return geo;
+    }
+    function shaderRim(m) {
+      const orig = m.onBeforeCompile;
+      m.onBeforeCompile = (sh) => {
+        orig(sh);
+        sh.fragmentShader = sh.fragmentShader.replace(
+          "#include <opaque_fragment>",
+          `
+float rim=pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);
+outgoingLight*=1.27;
+outgoingLight+=diffuseColor.rgb*.215+vec3(.23,.34,.47)*rim*(.55+.71*steel)*(.45+wear);
+#include <opaque_fragment>`,
+        );
+      };
+    }
+    function suit(o, geo) {
+      let material = new T.MeshPhongMaterial({
+        vertexColors: true,
+        map: surfaces,
+        side: T.DoubleSide,
+        shininess: 31,
+        specular: 0x484955,
+      });
+      material.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            "#include <map_fragment>",
+            `
+vec3 dye=diffuseColor.rgb;
+float steel=step(dye.r*1.01,dye.b);
+float cloth=(1.-steel)*step(3.0*dye.g,dye.r);
+float leather=(1.-steel)*(1.-cloth)*step(.11,dye.r);
+vec2 offset=vec2(steel+leather,1.-cloth-leather);
+vec3 grain=texture2D(map,offset*.5+.008+.484*fract(vMapUv*.62)).rgb;
+float wear=dot(grain,vec3(.48,.37,.15));
+float patina=texture2D(map,offset*.5+.008+.484*fract(vMapUv*2.3)).g;
+diffuseColor.rgb*=clamp(.1+3.25*wear+1.8*(patina-.39),.21,2.7);
+diffuseColor.rgb+=grain*.026;
+if(dye.r>.96 && dye.g<.19 && dye.b<.02) diffuseColor.rgb+=vec3(1.8,.14,.003);
+if(dye.b>.96 && dye.g>.7 && dye.r<.2) diffuseColor.rgb+=vec3(.06,.8,1.);
+`,
+          )
+          .replace(
+            "#include <specularmap_fragment>",
+            "#include <specularmap_fragment>\n specularStrength *= .12+.85*steel+.26*leather;",
+          );
+      };
+      shaderRim(material);
+      const bones = [];
+      o.traverse((n) => {
+        if (n.isBone) bones.push(n);
+      });
+      const end = bones.findIndex((n) => n.name === "hem");
+      if (end !== -1) bones.push(bones.splice(end, 1)[0]);
+      let skin = new T.SkinnedMesh(geo, material);
+      skin.frustumCulled = false;
+      skin.castShadow = true;
+      skin.receiveShadow = true;
+      o.add(skin);
+      o.updateMatrixWorld(true);
+      skin.bind(new T.Skeleton(bones));
+      o.skin = skin;
+      return material;
+    }
+    function actor(id, x, z, size, elite = false, accent) {
+      let key = id + elite + accent;
+      if (!library.has(key)) library.set(key, sculpt(id, elite, accent));
+      let { root, n, m, nodes, beast } = library.get(key),
+        o = root.clone();
+      terrain.add(o);
+      let material = suit(o, library.get(key).geo),
+        hem = o.getObjectByName("hem");
+      o.position.set(x, 0, z);
+      o.rotation.y = 0.78;
+      o.scale.setScalar(
+        size / (id === "boss_ratking" ? 2.88 : beast ? 2.3 : 2.86),
+      );
+      let [pivot, b, h, ...items] = Array.from({ length: nodes }, (_, i) =>
+        o.getObjectByName("j" + i),
+      );
+      let legs = items.splice(0, n),
+        hands = items.splice(0, m);
+      const chin = o.getObjectByName("mandible"),
+        brows = o.getObjectByName("brow"),
+        knees = ["leftKnee", "rightKnee"].map((n) => o.getObjectByName(n));
+      const ease = T.MathUtils.smoothstep;
+      o.pose = (
+        t,
+        run = 0,
+        strike = 0,
+        hold = false,
+        roll = 0,
+        shock = false,
+        recovery = 0,
+        strong = false,
+      ) => {
+        let a = Math.sin(t * 12) * run,
+          k = Math.sin(PI * strike),
+          bob = 0.025 * Math.sin(t * 3) + 0.08 * Math.abs(a);
+        pivot.rotation.x = roll * 2 * PI;
+        pivot.position.y = 1 + bob + Math.sin(PI * roll) * 0.41;
+        b.rotation.y = k * 0.42;
+        b.rotation.x = shock ? -0.13 : beast ? k * 0.18 : 0;
+        h.rotation.y = 0.1 * Math.sin(t * 1.8);
+        h.rotation.x = 0.039 * Math.sin(t * 3) - k * 0.15;
+        legs.forEach(
+          (l, i) =>
+            (l.rotation.x =
+              a * 0.54 * (beast ? [1, -1, -1, 1][i % 4] : i ? -1 : 1)),
+        );
+        hands.forEach((arm, i) => {
+          arm.rotation.x = beast
+            ? 0.17 * Math.sin(t * 4 + i)
+            : i
+              ? hold
+                ? -0.77
+                : a * 0.34
+              : -0.25 - a * 0.32 - k * 0.55 + Math.sin(strike * PI * 2) * 0.45;
+          arm.rotation.z = beast
+            ? (i ? 1 : -1) * 0.29 * Math.sin(t * 3)
+            : i
+              ? hold
+                ? -0.56
+                : 0.05
+              : -0.08 - k * 0.44;
+          arm.rotation.y = i
+            ? hold
+              ? -0.32
+              : 0.23
+            : -0.24 + Math.sin((strike - 0.54) * PI) * k * 1.9;
+        });
+        items.forEach((f, i) => {
+          f.rotation.x = beast
+            ? 0.1 * Math.cos(3 * t - i * 0.5)
+            : 0.13 + 0.16 * run + 0.07 * Math.sin(t * 4);
+          f.rotation.y = beast
+            ? 0.195 * Math.sin(t * 3 - i * 0.4)
+            : 0.12 * Math.sin(t * 3);
+        });
+        if (id === "boss_ratking") {
+          let chest = hands[0],
+            phase = 1 - strike;
+          let pull = ease(phase, 0, 0.62) * (1 - ease(phase, 0.7, 0.99)),
+            sweep = strike > 0 ? ease(phase, 0.71, 1) : ease(recovery, 0, 1);
+          let snarl = Math.max(pull, sweep * 0.6, shock ? 1 : 0);
+          chin.rotation.x = 0.065 + 0.052 * Math.sin(t * 3) + snarl * 0.51;
+          brows.position.y = 0.094 - 0.038 * snarl + 0.008 * Math.sin(t * 3);
+          h.rotation.x = 0.044 * Math.sin(t * 3) - pull * 0.24 + sweep * 0.18;
+          pivot.position.y -= pull * 0.089 + sweep * 0.105;
+          chest.rotation.set(
+            0.041 * Math.sin(t * 2) - 0.19 * pull + 0.31 * sweep,
+            -0.74 * pull + 1.06 * sweep,
+            -0.68 * pull + 0.22 * sweep,
+          );
+          b.rotation.y = 0;
+          h.rotation.y = -chest.rotation.y * 0.7 + 0.074 * Math.sin(t * 2);
+          items.forEach((f, i) => {
+            f.rotation.x =
+              i === 0
+                ? 0.13 + 0.07 * Math.sin(t * 3)
+                : i === 1
+                  ? -0.61
+                  : i === 7
+                    ? 0.59
+                    : 0;
+            f.rotation.y =
+              i === 0
+                ? 0.08 * Math.sin(t * 2)
+                : 0.127 + 0.064 * Math.sin(i * 0.36 + t * 2);
+          });
+        }
+        if (knees[0]) {
+          let f = 1 - strike,
+            load = ease(f, 0, 0.31) * (1 - ease(f, 0.31, 0.52)),
+            cut = ease(f, 0.3, 0.58) * (1 - ease(f, 0.59, 1)),
+            power = strong ? 1.28 : 1;
+          b.rotation.y = power * (-0.48 * load + 0.64 * cut);
+          h.rotation.y = -b.rotation.y * 0.68 + 0.042 * Math.sin(t * 2);
+          b.rotation.x = 0.08 * run + 0.095 * cut - 0.08 * load;
+          hands[0].rotation.set(
+            -0.22 - a * 0.31 - power * (1.04 * load + 0.49 * cut),
+            -0.21 + power * (-0.91 * load + 1.13 * cut),
+            -0.08 - 0.46 * load - 0.31 * cut,
+          );
+          pivot.position.y -= 0.056 * cut + 0.04 * load;
+          knees.forEach((joint, i) => {
+            let step = a * (i ? -1 : 1);
+            joint.rotation.x = 0.72 * Math.max(0, step) + 0.23 * cut;
+            legs[i].rotation.x -= joint.rotation.x * 0.48;
+          });
+        }
+        if (hem) {
+          hem.rotation.x = 0.12 + 0.23 * run + 0.115 * Math.sin(t * 5);
+          hem.rotation.z = 0.082 * Math.sin(t * 3.7) + k * 0.14;
+        }
+        material.emissive.set(shock ? 0x8b170c : 0x050407);
+      };
+      return o;
+    }
+    function turn(o, a, dt) {
+      let d = a - o.rotation.y;
+      o.rotation.y +=
+        Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-dt * 16));
+    }
+
+    const flecks = new T.InstancedMesh(
+      new T.OctahedronGeometry(1),
+      new T.MeshBasicMaterial({
+        blending: T.AdditiveBlending,
+        transparent: true,
+        depthWrite: false,
+      }),
+      64,
+    );
+    flecks.frustumCulled = false;
+    scene.add(flecks);
+    let particles = [];
+    function burst(p, blue = false) {
+      for (let i = 0; i < 15; i++) {
+        let a = i * 2.4,
+          s = 0.65 + Math.random() * 1.9;
+        particles.push({
+          p: p.clone().add(new T.Vector3(0, 0.54, 0)),
+          v: new T.Vector3(Math.cos(a) * s, Math.random() * 3, Math.sin(a) * s),
+          life: 0.25 + Math.random() * 0.26,
+          color: new T.Color(blue ? 0x6dffff : i % 2 ? 0xff9625 : 0xffed97),
+        });
+      }
+      particles = particles.slice(-64);
+    }
+    function effects(dt) {
+      let dummy = new T.Object3D();
+      particles = particles.filter((q) => (q.life -= dt) > 0);
+      flecks.count = particles.length;
+      particles.forEach(({ p, v, life, color }, i) => {
+        v.y -= 8 * dt;
+        p.addScaledVector(v, dt);
+        dummy.position.copy(p);
+        dummy.lookAt(p.clone().add(v));
+        dummy.scale.set(0.04 * life, 0.04 * life, 0.24 * life);
+        dummy.updateMatrix();
+        flecks.setMatrixAt(i, dummy.matrix);
+        flecks.setColorAt(i, color);
+      });
+      flecks.instanceMatrix.needsUpdate = true;
+      if (flecks.instanceColor) flecks.instanceColor.needsUpdate = true;
+    }
+
+    const glowDisk = document.createElement("canvas");
+    glowDisk.width = glowDisk.height = 96;
+    const paint = glowDisk.getContext("2d"),
+      fall = paint.createRadialGradient(48, 48, 0, 48, 48, 48);
+    fall.addColorStop(0, "#fff");
+    fall.addColorStop(0.24, "#ffffff88");
+    fall.addColorStop(1, "#ffffff00");
+    paint.fillStyle = fall;
+    paint.fillRect(0, 0, 96, 96);
+    const bloom = new T.CanvasTexture(glowDisk);
+    const sparkGeom = new T.BufferGeometry();
+    let drift = new Float32Array(150 * 3);
+    sparkGeom.setAttribute("position", new T.BufferAttribute(drift, 3));
+    const motes = new T.Points(
+      sparkGeom,
+      new T.PointsMaterial({
+        color: 0xffb25a,
+        size: 0.066,
+        transparent: true,
+        map: bloom,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+      }),
+    );
+    motes.frustumCulled = false;
+    scene.add(motes);
+    let lamps = [];
+    function atmosphere(t, x, z) {
+      for (let i = 0; i < 150; i++) {
+        let src = lamps[i % 3],
+          a = i * 27.52,
+          r = (t * 0.57 + i * 0.2446) % 1;
+        if (!src) continue;
+        drift[i * 3] = src.position.x + Math.sin(a + t) * r * 0.48;
+        drift[i * 3 + 1] = src.position.y + r * 1.29;
+        drift[i * 3 + 2] = src.position.z + Math.cos(a) * r * 0.45;
+      }
+      sparkGeom.attributes.position.needsUpdate = true;
+      lamps.forEach((l, i) => {
+        l.children[0].scale.set(1.7, 1.9 + 0.24 * Math.sin(t * 11 + i), 1);
+        l.children[1].scale.y = 0.23 + 0.07 * Math.sin(t * 14 + i);
+      });
+    }
+    function dress(floor, random) {
+      gear = false;
+      let p = hero.position,
+        best = Infinity,
+        place;
+      const wet = new T.MeshPhongMaterial({
+        color: 0x0e2431,
+        shininess: 48,
+        specular: 0x344657,
+        transparent: true,
+        opacity: 0.32,
+        alphaMap: shadeMap,
+        depthWrite: false,
+      });
+      let occlusion = new T.MeshBasicMaterial({
+        map: shadeMap,
+        color: 0x000000,
+        transparent: true,
+        depthWrite: false,
+        opacity: 0.81,
+      });
+      let dark = [],
+        water = [];
+      for (let [x, , z] of floor) {
+        let d = Math.hypot(x - p.x, z - p.z);
+        if (
+          G.map[z][x] === 1 &&
+          d > 0.9 &&
+          d < best &&
+          !G.ents.some((m) => m.x === x && m.y === z)
+        ) {
+          place = [x, z];
+          best = d;
+        }
+        let r = random(x, z);
+        if (r > 0.91) {
+          water.push([
+            x,
+            0.012,
+            z,
+            0.59 + r * 0.34,
+            0.013,
+            0.29 + r * 0.31,
+            0xffffff,
+          ]);
+        }
+        for (let [a, b] of [
+          [1, 0],
+          [0, 1],
+          [-1, 0],
+          [0, -1],
+        ])
+          if (!G.map[z + b]?.[x + a])
+            dark.push([
+              x + a * 0.46,
+              0.017,
+              z + b * 0.46,
+              a ? 0.48 : 1.45,
+              1,
+              b ? 0.48 : 1.45,
+              0xffffff,
+            ]);
+      }
+      const pad = new T.PlaneGeometry().rotateX(-PI / 2);
+      pad.userData.temporary = true;
+      batch(pad, occlusion, dark);
+      const pool = new T.CylinderGeometry(0.52, 0.48, 1, 13);
+      pool.userData.temporary = true;
+      batch(pool, wet, water);
+      let [x, z] = place || [p.x, p.z];
+      bonus = mesh(
+        new T.OctahedronGeometry(0.14),
+        new T.MeshBasicMaterial({ color: 0x92ffff }),
+        x,
+        0.38,
+        z,
+        1,
+        1.65,
+        1,
+      );
+      bonus.geometry.userData.temporary = true;
+      let orb = new T.Sprite(
+        new T.SpriteMaterial({
+          map: bloom,
+          color: 0x49deff,
+          transparent: true,
+          depthWrite: false,
+          blending: T.AdditiveBlending,
+        }),
+      );
+      orb.scale.set(0.88, 0.63, 1);
+      bonus.add(orb);
+    }
+
+    const masonry = new T.TextureLoader().load("masonry.webp", () => {
+      paving.needsUpdate = true;
+      stonewall.needsUpdate = true;
+    });
+    masonry.colorSpace = T.SRGBColorSpace;
+    masonry.anisotropy = 4;
+    let paving = masonry.clone(),
+      stonewall = masonry.clone();
+    paving.repeat.x = stonewall.repeat.x = 0.499;
+    stonewall.offset.x = 0.5;
+    masonry.onUpdate = () => {
+      paving.needsUpdate = true;
+      stonewall.needsUpdate = true;
+      masonry.onUpdate = null;
+    };
+
+    function level(depth, dir = "new") {
+      if (terrain) {
+        terrain.traverse((o) => {
+          if (o.geometry?.userData.temporary) o.geometry.dispose();
+          o.material?.dispose();
+          if (o.isInstancedMesh) o.dispose();
+          if (o.isSkinnedMesh) o.skeleton.dispose();
+        });
+        scene.remove(terrain);
+      }
+      particles = [];
+      terrain = new T.Group();
+      scene.add(terrain);
+      if (dir === "new") {
+        G.levels = {};
+        hp = 100;
+      } else saveLevel();
+      G.depth = depth;
+      genLevel(dir);
+      let commons = G.ents.filter((m) => !m.isPlayer && !m.boss);
+      for (let i = commons.length; i < 2; i++) {
+        for (let z = 1; z < 29 && commons.length <= i; z++)
+          for (let x = 1; x < 49 && commons.length <= i; x++)
+            if (
+              G.map[z][x] === 1 &&
+              !G.ents.some((m) => m.x === x && m.y === z)
+            ) {
+              let m = { x, y: z };
+              G.ents.push(m);
+              commons.push(m);
+            }
+      }
+      commons.forEach((m, i) => {
+        m.name = i % 2 ? "goblin" : "rat";
+        m.elite = false;
+        m.col = i % 2 ? "#695239" : "#694539";
+      });
+      // Preserve the generated layout, removing only scenery that would cut off a path.
+      const reach = () => {
+        let q = [[G.player.x, G.player.y]],
+          seen = new Set();
+        for (let [x, z] of q) {
+          let k = x + "," + z;
+          if (seen.has(k)) continue;
+          seen.add(k);
+          for (let [i, j] of [
+            [x - 1, z],
+            [x + 1, z],
+            [x, z + 1],
+            [x, z - 1],
+          ])
+            if (G.map[j]?.[i] && !G.feats[j][i] && !seen.has(i + "," + j))
+              q.push([i, j]);
+        }
+        return seen;
+      };
+      let seen = reach();
+      for (let y = 0; y < 30; y++)
+        for (let x = 0; x < 50; x++)
+          if (G.feats[y][x]) {
+            let cells = [
+              [x - 1, y],
+              [x + 1, y],
+              [x, y + 1],
+              [x, y - 1],
+            ].filter(([i, j]) => G.map[j]?.[i]);
+            if (
+              cells.some((c) => seen.has(String(c))) &&
+              cells.some((c) => !seen.has(String(c)))
+            ) {
+              G.feats[y][x] = null;
+              seen = reach();
+            }
+          }
+      if (
+        [
+          G.bossEnt,
+          ...(depth < 40 ? [{ x: G.player.stairX, y: G.player.stairY }] : []),
+          ...(G.upX >= 0 ? [{ x: G.upX, y: G.upY }] : []),
+        ].some((m) => !seen.has(m.x + "," + m.y))
+      )
+        G.feats.forEach((row) => row.fill(null));
+
+      bi = Math.floor((depth - 1) / 5);
+      let style = biomeFor(depth),
+        tone = colors[bi];
+      scene.background = new T.Color(
+        [
+          0x090916, 0x06101b, 0x031319, 0x200708, 0x04171c, 0x180f13, 0x06160f,
+          0x090723,
+        ][bi],
+      );
+      scene.fog = new T.FogExp2(scene.background, 0.033);
+      seed = G.map.seed ??= Math.random() * 900;
+      blocks = [];
+      const floor = [],
+        walls = [],
+        trunks = [],
+        crowns = [],
+        lights = [],
+        rubble = [];
+      const random = (x, z) =>
+        Math.abs(Math.sin(x * 64 + z * 31 + seed) * 19272) % 1;
+      for (let z = 0; z < 30; z++)
+        for (let x = 0; x < 50; x++) {
+          let t = G.map[z][x],
+            r = random(x, z),
+            a = G.map[z + 1]?.[x] || G.map[z]?.[x + 1];
+          if (t) {
+            floor.push([
+              x,
+              -0.115,
+              z,
+              0.994,
+              0.23,
+              0.994,
+              r < 0.4 ? 0xc4c4cc : 0xffffff,
+              (Math.floor(r * 4) * Math.PI) / 2,
+            ]);
+            if (t > 1) {
+              let o = mesh(
+                square,
+                new T.MeshBasicMaterial({
+                  map: art(t === 2 ? style.stairsDown : style.stairsUp),
+                  alphaTest: 0.3,
+                }),
+                x,
+                0.016,
+                z,
+              );
+              o.rotation.x = -Math.PI / 2;
+              flat(loopGeo, t === 2 ? 0xffce68 : 0x68ddff, x, z, 0.66);
+            }
+            if (G.feats[z][x]) sprite(G.feats[z][x], x, z, 0.82);
+            else if (t === 1 && r < 0.24)
+              for (let k = 0; k < 3; k++)
+                rubble.push([
+                  x + 0.3 - k * 0.09,
+                  0.03,
+                  z + 0.27 * Math.sin(k + x),
+                  0.08,
+                  0.05,
+                  0.12,
+                  bi === 6 ? 0x538143 : 0x625955,
+                  k,
+                ]);
+          } else if (a || G.map[z - 1]?.[x] || G.map[z][x - 1]) {
+            let h = 1.18 + r * 0.48;
+            let weak =
+              x > 0 &&
+              x < 49 &&
+              z > 0 &&
+              z < 29 &&
+              ((Math.hypot(x - G.player.x, z - G.player.y) < 4.5 && r > 0.73) ||
+                (((G.map[z][x - 1] && G.map[z][x + 1]) ||
+                  (G.map[z - 1][x] && G.map[z + 1][x])) &&
+                  r > 0.23));
+            blocks.push({ i: walls.length, x, z, h: h + 0.2, scale: 1, weak });
+            walls.push([
+              x,
+              h / 2 - 0.1,
+              z,
+              1,
+              h + 0.2,
+              1,
+              weak ? 0xff9848 : 0xc9c7d1,
+            ]);
+            if (weak) {
+              floor.push([x, -0.115, z, 1, 0.23, 1, 0x998477]);
+              continue;
+            }
+            if (bi === 6 && a && !G.map[z - 1]?.[x] && !G.map[z][x - 1]) {
+              trunks.push([x, 1, z, 0.26, 2, 0.26, 0x483424]);
+              for (let k = 0; k < 3; k++)
+                crowns.push([
+                  x,
+                  1.3 + k * 0.45 + r * 0.4,
+                  z,
+                  1.52 - k * 0.3,
+                  1.6,
+                  1.52 - k * 0.3,
+                  [0x6bbda5, 0x8ac57f, 0xbfff96][k],
+                  r,
+                ]);
+            } else if (a && r < 0.17) {
+              trunks.push([x, h + 0.22, z, 0.27, 0.46, 0.27, 0x413438]);
+              lights.push([x, h + 0.56, z, 0.23, 0.38, 0.23, tone]);
+            } else if (a && [2, 3, 5, 7].includes(bi))
+              crowns.push([x, h + 0.15, z, 0.7, 0.7 + r, 0.7, tone, r]);
+          }
+        }
+      for (let [id, list] of [
+        [style.floor, floor],
+        [style.wall, walls],
+      ])
+        wallMesh = batch(
+          box,
+          new T.MeshPhongMaterial({
+            map: id === style.floor ? paving : stonewall,
+            bumpMap: id === style.floor ? paving : stonewall,
+            bumpScale: 0.035,
+            shininess: 8,
+            specular: 0x23232b,
+          }),
+          list,
+        );
+      softWalls = blocks.filter((b) => b.weak);
+      batch(box, new T.MeshLambertMaterial(), trunks.concat(rubble));
+      batch(
+        cone,
+        new T.MeshLambertMaterial(
+          bi === 6 ? { map: art("v_floor"), emissive: 0x061608 } : {},
+        ),
+        crowns,
+      );
+      batch(cone, new T.MeshBasicMaterial({ color: 0xffe29f }), lights);
+      const halos = [];
+      for (let i = 0; i < 3; i++) {
+        let f = new T.PointLight(0xff6a21, 4.2, 3.75);
+        terrain.add(f);
+        halos.push(f);
+      }
+      terrain.userData = { halos, lights };
+      lamps = halos;
+      for (let l of halos) {
+        let halo = new T.Sprite(
+          new T.SpriteMaterial({
+            map: bloom,
+            color: 0xff7014,
+            opacity: 0.55,
+            blending: T.AdditiveBlending,
+            depthWrite: false,
+          }),
+        );
+        let flame = new T.Mesh(
+          cone,
+          new T.MeshBasicMaterial({ color: 0xffde78 }),
+        );
+        flame.scale.set(0.17, 0.32, 0.17);
+        l.add(halo, flame);
+      }
+      hero = actor(
+        depth > 20 ? "player_knight_v2" : "player_knight",
+        G.player.x,
+        G.player.y,
+        1.56,
+      );
+      dress(floor, random);
+      hero.shadow = flat(circle, 0, hero.position.x, hero.position.z, 1, 0.65);
+      hero.guard = flat(loopGeo, 0x65eaff, 0, 0, 0.62);
+      arc = flat(
+        new T.RingGeometry(1.05, 1.15, 32, 1, 0, 2.5),
+        0xffce75,
+        0,
+        0,
+        1,
+      );
+      arc.geometry.userData.temporary = true;
+      units = G.ents
+        .slice(1)
+        .filter((m) => !m.slain)
+        .map((m) => {
+          let id = entSpriteId(m),
+            size = m.boss ? 2.56 : id === "rat" ? 0.77 : 1.29;
+          if (m.elite && SPRITE_LINES[id + "_v2"]) id += "_v2";
+          let o = actor(id, m.x, m.y, size, m.elite, m.col);
+          let max = m.boss ? 205 : m.elite ? 85 : 45;
+          return {
+            m,
+            o,
+            max,
+            hp: m.life ?? max,
+            cd: 0.7,
+            wind: 0,
+            stun: 0,
+            shadow: flat(circle, 0, m.x, m.y, size * 0.72, 0.6),
+            warn: flat(loopGeo, 0xff4929, m.x, m.y, 1.18),
+          };
+        });
+      loot = G.chests
+        .filter((c) => !c.opened)
+        .map((c) => ({ c, o: sprite("chest", c.x, c.y, 0.85) }));
+      if (G.merchant) actor("merchant", G.merchant.x, G.merchant.y, 1.16);
+      torch = new T.PointLight(tone, 17, 5);
+      terrain.add(torch);
+      exit = G.bossEnt;
+      arrival =
+        dir === "up"
+          ? "wait"
+          : depth > 1 && depth <= 10
+            ? G.upX + "," + G.upY
+            : "";
+      lastTile = G.player.x + "," + G.player.y;
+      st = 100;
+      attackT = dodgeT = parry = 0;
+      block = false;
+      translate();
+      mapDraw();
+    }
+    let hp = 100,
+      st = 100,
+      ehp = 120,
+      attackT = 0,
+      heavy = false,
+      block = false,
+      dodgeT = 0,
+      stun = 0,
+      enemyCd = 1.2,
+      wind = 0,
+      dead = false,
+      won = false,
+      started = false,
+      walk = 0;
+    let keys = {},
+      touch = { x: 0, y: 0 },
+      facing = new T.Vector3(0, 0, -1),
+      clock = new T.Clock();
+    function spend(n) {
+      if (st < n) {
+        msg("ENDURANCE INSUFFISANTE|Not enough stamina");
+        return false;
+      }
+      st -= n;
+      return true;
+    }
+    function swing(h = false) {
+      if (!started || dead || won || attackT || block || dodgeT) return;
+      if (!spend(h ? 34 : 18)) return;
+      heavy = h;
+      attackT = h ? 0.65 : 0.4;
+      msg(h ? "FRAPPE LOURDE|Heavy strike" : "ATTAQUE|Strike");
+    }
+    function dodge() {
+      if (!started || dead || won || dodgeT || block || attackT || !spend(28))
+        return;
+      dodgeT = 0.42;
+      msg("ESQUIVE|Roll");
+    }
+    window.onkeydown = (x) => {
+      if (!started) return;
+      if (x.code.startsWith("Arrow")) x.preventDefault();
+      keys[x.code] = true;
+      if (!x.repeat && x.code === "KeyJ") swing(x.shiftKey);
+      if (!x.repeat && x.code === "KeyK") defend();
+      if (x.code === "Space") {
+        x.preventDefault();
+        dodge();
+      }
+    };
+    window.onkeyup = (x) => {
+      keys[x.code] = false;
+      if (x.code === "KeyK") block = false;
+    };
+    renderer.domElement.oncontextmenu = (x) => x.preventDefault();
+    renderer.domElement.onpointerdown = (x) => {
+      if (x.pointerType !== "touch" && x.button === 0)
+        swing(keys.ShiftLeft || keys.ShiftRight);
+      if (x.button === 2) defend();
+    };
+    window.onpointerup = (x) => {
+      if (x.button === 2) block = false;
+    };
+    document.querySelectorAll("[data-a]").forEach((btn) => {
+      let a = btn.dataset.a;
+      btn.onpointerdown = (x) => {
+        x.preventDefault();
+        if (a === "attack") swing();
+        if (a === "heavy") swing(true);
+        if (a === "dodge") dodge();
+        if (a === "block") defend();
+      };
+      btn.onpointercancel =
+        btn.onpointerup =
+        btn.onpointerleave =
+          () => {
+            if (a === "block") block = false;
+          };
+    });
+    const pad = document.querySelector("#pad"),
+      nub = document.querySelector("#nub");
+    let pid = null;
+    pad.onpointerdown = (x) => {
+      pid = x.pointerId;
+      pad.setPointerCapture(pid);
+      padmove(x);
+    };
+    pad.onpointermove = (x) => {
+      if (pid === x.pointerId) padmove(x);
+    };
+    function padmove(x) {
+      let r = pad.getBoundingClientRect(),
+        dx = x.clientX - r.left - r.width / 2,
+        dy = x.clientY - r.top - r.height / 2,
+        l = Math.hypot(dx, dy),
+        k = Math.min(34, l) / (l || 1);
+      touch = { x: (dx * k) / 34, y: (dy * k) / 34 };
+      nub.style.transform = "translate(" + dx * k + "px," + dy * k + "px)";
+    }
+    function padend() {
+      pid = null;
+      touch = { x: 0, y: 0 };
+      nub.style.transform = "";
+    }
+    pad.onpointerup = pad.onpointercancel = padend;
+    const $ = (s) => document.querySelector(s);
+    let lang = "fr",
+      notice = "",
+      timer,
+      ending = 0;
+    try {
+      lang = localStorage.getItem("coq3d.lang") === "en" ? "en" : "fr";
+    } catch {}
+    const tr = (s) => s.split("|")[lang === "en" ? 1 : 0];
+    function title(i) {
+      return lang === "fr" ? names[i] : biomeFor(i * 5 + 1).name;
+    }
+    function translate() {
+      document.documentElement.lang = lang;
+      document
+        .querySelectorAll("nav button")
+        .forEach((b) => b.setAttribute("aria-pressed", b.lang === lang));
+      document
+        .querySelectorAll("[data-t]")
+        .forEach((b) => (b.textContent = tr(b.dataset.t)));
+      $("#zone").innerHTML = names
+        .map(
+          (n, i) =>
+            '<option value="' +
+            (i * 5 + 1) +
+            '">' +
+            (i * 5 + 1) +
+            " – " +
+            (i * 5 + 5) +
+            " · " +
+            title(i) +
+            "</option>",
+        )
+        .join("");
+      $("#zone").value = bi * 5 + 1;
+      $("h1").textContent = won
+        ? tr("Victoire|Victory")
+        : dead
+          ? tr("Tu es tombé|You fell")
+          : "Gnarltooth";
+      $("p").textContent = tr(
+        won
+          ? "Le Roi des rats est vaincu.|The Rat King has fallen."
+          : dead
+            ? "Pare juste avant l’impact pour étourdir le roi.|Block just before impact to stagger the king."
+            : "Ramasse le cristal bleu pour renforcer ton bouclier. Une frappe lourde brise les murs ocre. Le roi est en rouge sur la carte.|Collect the blue crystal to upgrade your shield. Heavy strikes break ochre walls. Find the king in red on the map.",
+      );
+      $("#start").textContent = started
+        ? tr("Rejouer|Play again")
+        : tr("Explorer|Explore");
+      $("#boss").textContent = G.depth + " · " + title(bi);
+      $("#help").textContent = notice
+        ? tr(notice)
+        : matchMedia("(pointer:coarse),(max-width:700px)").matches
+          ? ""
+          : tr(
+              "ZQSD / WASD · Clic ou J · Maj + clic · Garde : clic droit ou K · Espace : esquive · Caméra : R/T + molette|WASD · Click or J · Shift + click · Guard: right click or K · Space: dodge · Camera: R/T + wheel",
+            );
+    }
+    document.querySelectorAll("nav button").forEach(
+      (b) =>
+        (b.onclick = () => {
+          lang = b.lang;
+          try {
+            localStorage.setItem("coq3d.lang", lang);
+          } catch {}
+          translate();
+        }),
+    );
+    function msg(s) {
+      notice = s;
+      translate();
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        notice = "";
+        translate();
+      }, 1150);
+    }
+    function defend() {
+      if (started && !attackT && !dodgeT && st >= 12 && !block) {
+        block = true;
+        parry = 0.22;
+      }
+    }
+    function move(o, dx, dz) {
+      let p = o.position;
+      function free(x, z) {
+        for (let i of [-0.18, 0.18])
+          for (let j of [-0.18, 0.18]) {
+            let X = Math.round(x + i),
+              Z = Math.round(z + j);
+            if (!G.map[Z]?.[X] || G.feats[Z][X]) return false;
+          }
+        return true;
+      }
+      if (free(p.x + dx, p.z)) p.x += dx;
+      if (free(p.x, p.z + dz)) p.z += dz;
+    }
+    function mapDraw() {
+      let c = $("#map").getContext("2d");
+      c.clearRect(0, 0, 200, 120);
+      G.map.forEach((row, y) =>
+        row.forEach((v, x) => {
+          if (v) {
+            c.fillStyle = v === 2 ? "#ffbe45" : v === 3 ? "cyan" : "#625f6e";
+            c.fillRect(x * 4, y * 4, 4, 4);
+          }
+        }),
+      );
+      function dot(x, z, col) {
+        c.fillStyle = col;
+        c.fillRect(x * 4 - 1, z * 4 - 1, 7, 7);
+      }
+      if (!exit.slain) dot(exit.x, exit.y, "#fa4848");
+      dot(Math.round(hero.position.x), Math.round(hero.position.z), "#fff");
+    }
+    function finish(win) {
+      won = win;
+      dead = !win;
+      $("#intro").style.display = "grid";
+      $("#ui").hidden = true;
+      translate();
+    }
+    let victory = 0;
+    function update(dt, t) {
+      if (victory > 0 && (victory -= dt) <= 0) return finish(true);
+      let leader = units.find((u) => u.m.boss);
+      let distance = hero.position.distanceTo(leader.o.position);
+      $("#boss").textContent =
+        distance < 6 && !leader.m.slain
+          ? "Gnarltooth · " + Math.max(0, leader.hp) + " / " + leader.max
+          : tr("Étage 1 · Les geôles|Floor 1 · The Gaol");
+
+      let p = hero.position,
+        x =
+          Number(!!(keys.KeyD || keys.ArrowRight)) -
+          Number(!!(keys.KeyA || keys.KeyQ || keys.ArrowLeft)) +
+          touch.x,
+        z =
+          Number(!!(keys.KeyS || keys.ArrowDown)) -
+          Number(!!(keys.KeyW || keys.KeyZ || keys.ArrowUp)) +
+          touch.y;
+      let v = new T.Vector3(x, 0, z)
+          .applyAxisAngle(new T.Vector3(0, 1, 0), yaw)
+          .normalize(),
+        moving = v.lengthSq() > 0;
+      if (moving && !dodgeT) facing.copy(v);
+      if (dodgeT) v.copy(facing);
+      let speed = dodgeT ? 5.3 : block ? 1.35 : 3.35;
+      move(hero, v.x * dt * speed, v.z * dt * speed);
+      walk += dt * (moving ? 13 : 3);
+      dodgeT = Math.max(0, dodgeT - dt);
+      parry -= dt;
+      let old = attackT;
+      attackT = Math.max(0, attackT - dt);
+      let cut = heavy ? 0.35 : 0.21,
+        hit = old > cut && attackT <= cut;
+      let X = Math.round(p.x),
+        Z = Math.round(p.z),
+        tile = X + "," + Z;
+      G.player.x = X;
+      G.player.y = Z;
+      if (hit && heavy) fracture(p);
+      if (!gear && bonus.visible && bonus.position.distanceTo(p) < 0.68)
+        relic();
+      let near = Infinity,
+        angle = Math.atan2(-facing.z, facing.x);
+      for (let u of units) {
+        let { o, m, warn, shadow } = u;
+        if (m.slain) {
+          if (u.fall > 0) {
+            u.fall -= dt;
+            o.rotation.x = 1.5 * (1 - u.fall / 0.55);
+            o.position.y = -0.47 * (1 - u.fall / 0.55) ** 3;
+            shadow.material.opacity = u.fall;
+          } else o.visible = shadow.visible = false;
+          continue;
+        }
+        let dx = p.x - o.position.x,
+          dz = p.z - o.position.z,
+          d = Math.hypot(dx, dz);
+        let visible =
+          d < 7 &&
+          los(X, Z, Math.round(o.position.x), Math.round(o.position.z));
+        o.visible = shadow.visible = visible;
+        warn.visible = false;
+        if (!visible) {
+          u.wind = 0;
+          continue;
+        }
+        if (d < near) {
+          near = d;
+          angle = Math.atan2(dz, -dx);
+        }
+        u.stun -= dt;
+        if (hit && d < (m.boss ? 2.12 : heavy ? 1.86 : 1.55)) {
+          burst(o.position);
+          u.hp = Math.max(0, u.hp - (heavy ? 49 : 25));
+          m.life = u.hp;
+          u.stun = m.boss ? 0 : heavy ? 0.46 : 0.13;
+          if (heavy && !m.boss) u.wind = 0;
+          move(o, -dx * 0.12, -dz * 0.12);
+          if (u.hp <= 0) {
+            m.slain = true;
+            u.fall = 0.55;
+            warn.visible = false;
+            hp = Math.min(100, hp + (m.boss ? 35 : 6));
+            if (m.boss) {
+              msg("Gnarltooth est tombé|Gnarltooth has fallen");
+              victory = 0.72;
+            }
+            mapDraw();
+            continue;
+          }
+        }
+        u.recoil = Math.max(0, (u.recoil || 0) - dt);
+        if (u.stun <= 0) {
+          if (u.wind > 0) {
+            u.wind = Math.max(0, u.wind - dt);
+            if (!u.wind) u.recoil = 0.32;
+            if (u.wind <= 0 && d < (m.boss ? 1.98 : 1.42) && !dodgeT) {
+              if (block && parry > 0) {
+                burst(p, true);
+                u.stun = 1.1;
+                msg("Parade parfaite|Perfect parry");
+              } else if (block && st >= (gear ? 5 : 10)) {
+                st -= gear ? 5 : 10;
+                msg("Bloqué|Blocked");
+              } else {
+                hp -= m.boss ? 21 : 10;
+                msg("Touché|Hit");
+                if (hp <= 0) return finish(false);
+              }
+            }
+          } else if (!u.recoil && d > (m.boss ? 1.49 : 1.02)) {
+            let sp = (dt * (m.elite ? 1.9 : 1.2)) / d;
+            move(o, dx * sp, dz * sp);
+          } else if (!u.recoil && (u.cd -= dt) < 0) {
+            u.wind = m.boss ? 0.94 : 0.62;
+            u.cd = 0.95;
+          }
+        }
+        turn(o, Math.atan2(dx, dz), dt);
+        o.pose(
+          t + m.x,
+          d > (m.boss ? 1.49 : 1.02) && !u.wind && !u.recoil && u.stun <= 0
+            ? 1
+            : 0,
+          Math.max(0, u.wind / (m.boss ? 0.94 : 0.62)),
+          false,
+          0,
+          u.stun > 0,
+          u.recoil / 0.32,
+        );
+        warn.visible = u.wind > 0;
+        warn.scale.setScalar(
+          m.boss ? 1.98 - u.wind * 0.83 : 1.4 - u.wind * 0.7,
+        );
+        for (let a of [shadow, warn])
+          a.position.set(o.position.x, 0.027, o.position.z);
+      }
+      if (moving || near < 2.15 || attackT || block)
+        turn(
+          hero,
+          near < 2.15 && !dodgeT
+            ? angle + PI / 2
+            : Math.atan2(facing.x, facing.z),
+          dt,
+        );
+      hero.pose(
+        t,
+        moving ? 1 : 0,
+        attackT / (heavy ? 0.65 : 0.4),
+        block,
+        dodgeT / 0.42,
+        false,
+        0,
+        heavy,
+      );
+      hero.guard.visible = block;
+      arc.visible = attackT > 0;
+      arc.rotation.z = angle - 1.25 + 2 * (attackT - cut);
+      for (let a of [hero.shadow, hero.guard, arc])
+        a.position.set(p.x, a === arc ? 0.43 : 0.03, p.z);
+      for (let l of loot)
+        if (!l.c.opened && Math.hypot(p.x - l.c.x, p.z - l.c.y) < 0.7) {
+          l.o.visible = false;
+          l.c.opened = true;
+          hp = Math.min(100, hp + 25);
+          msg("Coffre · soin|Chest · heal");
+        }
+      if (
+        G.merchant &&
+        !G.merchant.used &&
+        Math.hypot(p.x - G.merchant.x, p.z - G.merchant.y) < 0.75
+      ) {
+        G.merchant.used = true;
+        hp = 100;
+        msg("Marchand · repos|Merchant · rest");
+      }
+      if (tile !== lastTile) {
+        lastTile = tile;
+        if (arrival === "wait") arrival = G.upX + "," + G.upY;
+        mapDraw();
+        if (tile === arrival && G.upX >= 0) return level(G.depth - 1, "up");
+        if (G.map[Z][X] === 2 && !exit.slain)
+          msg("Bats le boss rouge sur la carte|Defeat the red boss on the map");
+      }
+      if (G.map[Z][X] === 2 && exit.slain && arrival !== "wait") {
+        hp = Math.min(100, hp + 18);
+        return finish(true);
+      }
+      st = Math.min(100, st + dt * (block ? 2 : attackT ? 5 : 21));
+      $("#hp").style.width = hp + "%";
+      $("#st").style.width = st + "%";
+      $("#hpt").textContent = Math.ceil(hp);
+      $("#stt").textContent = Math.ceil(st);
+    }
+    $("#zone").onchange = (e) => level(+e.target.value);
+    $("#reroll").onclick = () => level(bi * 5 + 1);
+    $("#start").onclick = () => {
+      if (started) level(bi * 5 + 1);
+      dead = won = false;
+      started = true;
+      $("#intro").style.display = "none";
+      $("#ui").hidden = false;
+      clock.start();
+      padend();
+      block = false;
+      keys = {};
+    };
+    $("#menu").onclick = () => {
+      victory = 0;
+      started = false;
+      dead = won = false;
+      level(bi * 5 + 1);
+      $("#intro").style.display = "grid";
+      $("#ui").hidden = true;
+      translate();
+    };
+    window.onblur = () => {
+      keys = {};
+      block = false;
+      padend();
+    };
+    window.onresize = () => {
+      let a = innerWidth / innerHeight,
+        h = Math.max(3.05, 2.83 / a);
+      Object.assign(cam, { left: -h * a, right: h * a, top: h, bottom: -h });
+      cam.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    };
+    $("#duel").onclick = () => {
+      $("#start").click();
+      let leader = units.find((u) => u.m.boss),
+        p = hero.position;
+      let dx = G.player.x,
+        dz = G.player.y;
+      for (let y = 2; y < 28; y++)
+        for (let x = 2; x < 48; x++) {
+          if (
+            [-2, -1, 0, 1, 2].every((i) =>
+              [-1, 0, 1].every((j) => G.map[y + j][x + i] === 1),
+            )
+          ) {
+            dx = x;
+            dz = y;
+          }
+        }
+      p.set(dx + 1.42, 0, dz - 0.5);
+      leader.o.position.set(dx - 1.42, 0, dz + 0.5);
+      hero.rotation.y = Math.atan2(-2.84, 1);
+      leader.o.rotation.y = Math.atan2(2.84, -1);
+      leader.m.x = dx - 1;
+      leader.m.y = dz + 1;
+      for (let u of units)
+        if (!u.m.boss) {
+          u.m.slain = true;
+          u.o.visible = u.shadow.visible = u.warn.visible = false;
+        }
+      bonus.visible = false;
+      for (let l of loot) l.o.visible = false;
+      mapDraw();
+    };
+    const exhibit = new T.Scene(),
+      lens = new T.OrthographicCamera(-4, 4, 2, -2, 0.1, 50);
+    lens.position.set(0, 2.56, 9);
+    lens.lookAt(0, 1.26, 0);
+    exhibit.background = new T.Color(0x090e19);
+    exhibit.add(new T.HemisphereLight(0xe1efff, 0x795354, 1.08));
+    for (let [x, y, z, c, v] of [
+      [-4, 5, 3, 0xffcf91, 2.85],
+      [3, 3, -3, 0x64cfff, 4.6],
+      [1, 1, 5, 0xbacbff, 1.35],
+    ]) {
+      let l = new T.DirectionalLight(c, v);
+      l.position.set(x, y, z);
+      exhibit.add(l);
+    }
+    const stand = new T.Group();
+    exhibit.add(stand);
+    for (let [y, r, c] of [
+      [-0.23, 1.61, 0x171e2c],
+      [-0.13, 1.53, 0xa87639],
+      [-0.1, 1.5, 0x263043],
+    ]) {
+      let obj = new T.Mesh(
+        new T.CylinderGeometry(r, r + 0.03, 0.115, 56),
+        new T.MeshPhongMaterial({ color: c }),
+      );
+      obj.position.y = y;
+      stand.add(obj);
+    }
+    for (let r of [1.26, 1.32, 0.96]) {
+      let o = new T.Mesh(
+        new T.RingGeometry(r - 0.012, r, 80),
+        new T.MeshBasicMaterial({ color: 0xa78548 }),
+      );
+      o.rotation.x = -PI / 2;
+      o.position.y = -0.035;
+      stand.add(o);
+    }
+    let collection = [
+      ["boss_ratking", "Gnarltooth|Gnarltooth"],
+      ["player", "Chevalier|Knight"],
+      ["goblin", "Gobelin|Goblin"],
+      ["rat", "Rat|Rat"],
+    ];
+    let displayModel,
+      selection = 0,
+      spin = 0.45,
+      drag,
+      showTime = -5,
+      browsing = false;
+    function choose(i) {
+      selection = (i + collection.length) % collection.length;
+      if (displayModel) {
+        stand.remove(displayModel);
+        displayModel.skin.skeleton.dispose();
+        displayModel.skin.material.dispose();
+      }
+      let [id, label] = collection[selection];
+      displayModel = actor(
+        id,
+        0,
+        0,
+        id.includes("dragon") ? 1.88 : 2.68,
+        selection === 5,
+        0x951932,
+      );
+      displayModel.position.y = -0.03;
+      stand.add(displayModel);
+      spin = id.startsWith("boss") ? -0.45 : -0.4;
+      showTime = -5;
+      $("#label").textContent = tr(label);
+    }
+    $("#prev").onclick = () => choose(selection - 1);
+    $("#next").onclick = () => choose(selection + 1);
+    $("#demo").onclick = () => (showTime = clock.elapsedTime);
+    $("#inspect").onclick = () => {
+      browsing = true;
+      $("#intro").style.display = "none";
+      $("#gallery").hidden = false;
+      choose(0);
+    };
+    $("#back").onclick = () => {
+      choose(0);
+      browsing = false;
+      $("#intro").style.display = "grid";
+      $("#gallery").hidden = true;
+    };
+    renderer.domElement.addEventListener("pointerdown", (e) => {
+      if (browsing) {
+        drag = e.clientX;
+        renderer.domElement.setPointerCapture(e.pointerId);
+      }
+    });
+    renderer.domElement.onpointermove = (e) => {
+      if (drag != null) {
+        spin += (e.clientX - drag) * 0.013;
+        drag = e.clientX;
+      }
+    };
+    renderer.domElement.onlostpointercapture = () => (drag = null);
+    function show(t) {
+      let a = innerWidth / innerHeight,
+        h = Math.max(1.96, 2.48 / a);
+      Object.assign(lens, { left: -h * a, right: h * a, top: h, bottom: -h });
+      lens.updateProjectionMatrix();
+      displayModel.rotation.y =
+        spin + (drag == null ? 0.13 * Math.sin(t * 0.85) : 0);
+      let elapsed = t - showTime;
+      displayModel.pose(
+        t,
+        0,
+        Math.max(0, 1 - elapsed / 0.86),
+        false,
+        0,
+        false,
+        elapsed >= 0.86 ? Math.max(0, 1 - (elapsed - 0.86) / 0.32) : 0,
+        true,
+      );
+      $("#label").textContent = tr(collection[selection][1]);
+      renderer.render(exhibit, lens);
+    }
+
+    let yaw = PI / 4,
+      zoom = 1,
+      zoomTarget = 1,
+      goal = yaw,
+      touches = new Map(),
+      pinch = 0,
+      baseAngle = 0;
+    const canvas = renderer.domElement;
+    function scaleBy(f) {
+      zoomTarget = T.MathUtils.clamp(zoomTarget * f, 0.67, 1.68);
+    }
+    function pointers() {
+      let [a, b] = touches.values();
+      if (!b) return;
+      let d = Math.hypot(a.x - b.x, a.y - b.y),
+        q = Math.atan2(a.y - b.y, a.x - b.x);
+      if (pinch) {
+        scaleBy(d / pinch);
+        goal += Math.atan2(Math.sin(q - baseAngle), Math.cos(q - baseAngle));
+      }
+      pinch = Math.max(5, d);
+      baseAngle = q;
+    }
+    canvas.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "touch" && started) {
+        touches.set(e.pointerId, e);
+        canvas.setPointerCapture(e.pointerId);
+        pointers();
+      }
+    });
+    canvas.addEventListener("pointermove", (e) => {
+      if (touches.has(e.pointerId)) {
+        touches.set(e.pointerId, e);
+        pointers();
+      }
+    });
+    for (let ev of ["pointerup", "pointercancel", "lostpointercapture"])
+      canvas.addEventListener(ev, (e) => {
+        touches.delete(e.pointerId);
+        pinch = 0;
+      });
+    canvas.addEventListener(
+      "wheel",
+      (e) => {
+        if (started) {
+          e.preventDefault();
+          scaleBy(Math.exp(-e.deltaY * 0.001));
+        }
+      },
+      { passive: false },
+    );
+    $("#left").onclick = () => (goal -= PI / 4);
+    $("#right").onclick = () => (goal += PI / 4);
+    $("#plus").onclick = () => scaleBy(1.18);
+    $("#minus").onclick = () => scaleBy(1 / 1.18);
+    $("#home").onclick = () => {
+      goal = PI / 4;
+      zoomTarget = 1;
+    };
+    function orbit(dt) {
+      goal += dt * 1.85 * ((keys.KeyT ? 1 : 0) - (keys.KeyR ? 1 : 0));
+      yaw += (goal - yaw) * (1 - Math.exp(-10 * dt));
+      zoom += (zoomTarget - zoom) * (1 - Math.exp(-11 * dt));
+      cam.zoom = zoom;
+      cam.updateProjectionMatrix();
+      $("#map").style.transform = "rotate(" + (PI / 4 - yaw - PI / 4) + "rad)";
+    }
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.PCFSoftShadowMap;
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    Object.assign(sun.shadow.camera, {
+      left: -6,
+      right: 6,
+      top: 6,
+      bottom: -6,
+      near: 0.5,
+      far: 26,
+    });
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.normalBias = 0.018;
+    sun.shadow.bias = -0.0004;
+    scene.add(sun.target);
+    const cutGeo = new T.BoxGeometry(),
+      wallTransform = new T.Object3D();
+    let wallMesh,
+      blocks = [],
+      softWalls = [],
+      gear = false,
+      bonus;
+    function cutaway(x, z, dt) {
+      const sx = Math.sin(yaw),
+        sz = Math.cos(yaw);
+      let changed = false;
+      for (let b of blocks) {
+        let dx = b.x - x,
+          dz = b.z - z,
+          depth = dx * sx + dz * sz;
+        let target = b.broken
+          ? 0
+          : depth > 0 && depth < 2.75 && Math.abs(dx * sz - dz * sx) < 1.45
+            ? 0.14
+            : 1;
+        if (Math.abs(b.scale - target) < 0.001) continue;
+        b.scale = b.broken
+          ? 0
+          : T.MathUtils.lerp(b.scale, target, 1 - Math.exp(-16 * dt));
+        wallTransform.scale.set(b.broken ? 0 : 1, b.h * b.scale, 1);
+        wallTransform.position.set(b.x, b.h * b.scale * 0.5 - 0.2, b.z);
+        wallTransform.updateMatrix();
+        wallMesh.setMatrixAt(b.i, wallTransform.matrix);
+        changed = true;
+      }
+      if (changed) wallMesh.instanceMatrix.needsUpdate = true;
+    }
+    function fracture(p) {
+      let b = softWalls
+        .filter((b) => !b.broken && Math.hypot(b.x - p.x, b.z - p.z) < 1.43)
+        .sort(
+          (a, b) =>
+            Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z),
+        )[0];
+      if (!b) return;
+      b.broken = true;
+      G.map[b.z][b.x] = 1;
+      burst(new T.Vector3(b.x, 0, b.z));
+      mapDraw();
+      msg("Brèche ouverte|Wall breached");
+    }
+    function relic() {
+      if (gear) return;
+      gear = true;
+      bonus.visible = false;
+      const bracer = hero.getObjectByName("j" + (3 + 2 + 1));
+      let crest = new T.Group();
+      bracer.add(crest);
+      crest.position.set(0.137, -0.614, 0.42);
+      const glow = new T.MeshBasicMaterial({ color: 0x76edff }),
+        metal = new T.MeshPhongMaterial({ color: 0xfcc676 });
+      for (let j = 0; j < 8; j++) {
+        let a = (j * PI) / 4,
+          gem = new T.Mesh(
+            new T.OctahedronGeometry(0.085),
+            j % 2 ? metal : glow,
+          );
+        gem.geometry.userData.temporary = true;
+        gem.position.set(
+          0.261 * Math.sin(a),
+          0.045 + 0.261 * Math.cos(a),
+          0.136,
+        );
+        gem.scale.set(0.45, 1, 0.44);
+        gem.rotation.z = -a;
+        crest.add(gem);
+      }
+      let halo = new T.PointLight(0x42deff, 1.1, 1.6);
+      halo.position.z = 0.32;
+      crest.add(halo);
+      burst(hero.position, true);
+      msg("Écu astral · garde renforcée|Astral shield · stronger guard");
+    }
+
+    window.onresize();
+    level(1);
+    choose(0);
+    function loop() {
+      requestAnimationFrame(loop);
+      let dt = Math.min(clock.getDelta(), 0.05),
+        t = clock.elapsedTime;
+      if (browsing) return show(t);
+      if (!started) {
+        let a = innerWidth / innerHeight;
+        let h = Math.max(1.9, 2.39 / a),
+          x = a > 0.85 ? h * a * 0.4 : 0,
+          y = a > 0.85 ? 1.36 : 1.36 - h * 0.29;
+        Object.assign(lens, {
+          left: -h * a - x,
+          right: h * a - x,
+          top: h + y - 1.26,
+          bottom: -h + y - 1.26,
+        });
+        lens.updateProjectionMatrix();
+        displayModel.pose(t);
+        displayModel.rotation.y = -0.42 + 0.13 * Math.sin(t);
+        renderer.render(exhibit, lens);
+        return;
+      }
+      orbit(dt);
+      if (started && !dead && !won) update(dt, t);
+      else hero.pose(t);
+      effects(dt);
+      let p = hero.position,
+        q = started ? 0 : Math.max(0, cam.right - 3) * 0.38;
+      let x = p.x - q,
+        z = p.z + q;
+      const king = units.find((u) => u.m.boss);
+      if (
+        king &&
+        !king.m.slain &&
+        king.o.visible &&
+        king.o.position.distanceTo(p) < 4
+      ) {
+        let f = Math.min(0.46, (4 - king.o.position.distanceTo(p)) * 0.45);
+        x += (king.o.position.x - x) * f;
+        z += (king.o.position.z - z) * f;
+      }
+      const { halos, lights } = terrain.userData;
+      const nearest = lights
+        .map((a) => [a, Math.hypot(a[0] - x, a[2] - z)])
+        .sort((a, b) => a[1] - b[1]);
+      halos.forEach((lamp, i) => {
+        if (!nearest[i]) return;
+        let [X, Y, Z] = nearest[i][0];
+        lamp.position.set(X + 0.25, Y, Z + 0.25);
+        lamp.intensity = 5 + 0.55 * Math.sin(13 * t + i);
+      });
+      light.position.set(p.x, 1.65, p.z);
+      light.intensity = 6 + 0.4 * Math.sin(9 * t);
+      torch.position.set(p.x - 2, 1.7, p.z - 2);
+      cutaway(x, z, dt);
+      atmosphere(t, x, z);
+      bonus.rotation.y = t * 2;
+      bonus.position.y = 0.36 + 0.064 * Math.sin(t * 3);
+      sun.position.set(x - 4, 8, z - 6);
+      sun.target.position.set(x, 0, z);
+      cam.position.set(
+        x + 12.73 * Math.sin(yaw),
+        11.2,
+        z + 12.73 * Math.cos(yaw),
+      );
+      cam.lookAt(x, 0.46, z);
+      renderer.render(scene, cam);
+    }
+    loop();
+  </script>
+</html>
