@@ -1,48 +1,922 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>COQ 3D — Démo isométrique</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#10151b;color:#eee;font:14px system-ui;overflow:hidden}canvas{display:block}#ui{position:fixed;inset:0;pointer-events:none}.panel{background:#10151be8;border:1px solid #b9975c66;border-radius:10px;padding:12px;box-shadow:0 5px 20px #0008}#brand{position:absolute;top:14px;left:14px;font:22px Georgia;color:#e6c48a}#stats{position:absolute;top:64px;left:14px;width:190px;font-size:11px}.bar{height:8px;background:#292a2b;margin:5px 0 9px;border-radius:9px;overflow:hidden}.fill{height:100%;width:100%}#hp{background:#c54e47}#st{background:#d7ad54}#boss{position:absolute;top:14px;left:50%;transform:translateX(-50%);width:230px;text-align:center;display:none}#boss .fill{background:#a83e43}#help{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:11px}#actions{position:absolute;right:14px;bottom:14px;display:flex;gap:6px;pointer-events:auto}button{border:1px solid #d2ad70;background:#29251f;color:#f4e7ce;border-radius:50%;width:64px;height:64px;font-weight:bold;font-size:10px}button:active{background:#795a31}#pad{position:absolute;left:14px;bottom:14px;width:112px;height:112px;border-radius:50%;background:#252b2eaa;border:1px solid #b9975c66;pointer-events:auto;touch-action:none}#nub{position:absolute;left:33px;top:33px;width:44px;height:44px;border-radius:50%;background:#b58d50;border:1px solid #f0d19a}#intro{position:fixed;inset:0;display:grid;place-items:center;background:#070a0dcc;z-index:3}#card{max-width:390px;margin:20px;text-align:center;padding:26px}h1{font:28px Georgia;color:#e8c68b;margin:4px}p{color:#c8c0b4;line-height:1.5;font-size:13px}#start{border-radius:8px;width:auto;height:auto;padding:13px 24px;margin-top:10px}@media(max-width:600px){#help{bottom:135px;font-size:9px}button{width:54px;height:54px}#actions{width:170px;flex-wrap:wrap;justify-content:end}#stats{width:160px}}
-</style></head><body><div id="ui"><div id="brand">COQ III · CRYPTES</div><div id="stats" class="panel">VITALITÉ <span id="hpt">100</span><div class="bar"><div id="hp" class="fill"></div></div>ENDURANCE <span id="stt">100</span><div class="bar"><div id="st" class="fill"></div></div>ÉTAGE 01 · LES CRYPTES OUBLIÉES</div><div id="boss" class="panel">GARDIEN SQUELETTIQUE<div class="bar"><div id="ehp" class="fill"></div></div></div><div id="help" class="panel">WASD / flèches · clic : attaque · Maj + clic : lourde · clic droit : bloc · Espace : esquive</div><div id="pad"><div id="nub"></div></div><div id="actions"><button data-a="dodge">ESQUIVE</button><button data-a="block">BLOC</button><button data-a="heavy">LOURD</button><button data-a="attack">ATTAQUE</button></div></div><div id="intro"><div id="card" class="panel"><div style="letter-spacing:.2em;color:#c8a366;font-size:10px">DÉMO JOUABLE</div><h1>Les cryptes oubliées</h1><p>Teste le premier combat isométrique de COQ en 3D : déplacement, attaque légère et lourde, blocage, esquive et ennemi avec IA simple. Modèles et animations provisoires, générés procéduralement.</p><p>Clavier : WASD, clic gauche, Maj + clic, clic droit, Espace. Mobile : joystick et boutons.</p><button id="start">ENTRER DANS LE DONJON</button></div></div>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script><script type="module">
-import * as T from 'three';
-const scene=new T.Scene();scene.background=new T.Color(0x111923);scene.fog=new T.Fog(0x111923,17,36);
-const cam=new T.OrthographicCamera(-10,10,7,-7,.1,100);cam.position.set(10,13,10);cam.lookAt(0,0,0);
-const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;document.body.appendChild(renderer.domElement);
-scene.add(new T.HemisphereLight(0xa9b9ce,0x292019,2));const sun=new T.DirectionalLight(0xffd9aa,3);sun.position.set(-6,13,7);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
-const mat=(c,r=.8,m=0)=>new T.MeshStandardMaterial({color:c,roughness:r,metalness:m});
-const stone=mat(0x44454b),tile=mat(0x383b40),steel=mat(0x9aa8b3,.3,.7),gold=mat(0xc29a5a,.4,.5),leather=mat(0x405064),bone=mat(0xd2c6ac),dark=mat(0x191b20),red=mat(0x873b39);
-function cube(p,w,h,d,m,x,y,z){let o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;p.add(o);return o}
-function ball(p,r,m,x,y,z,sx=1,sy=1,sz=1){let o=new T.Mesh(new T.SphereGeometry(r,12,10),m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;p.add(o);return o}
-cube(scene,28,.5,28,tile,0,-.35,0);for(let x=-13;x<=13;x+=2)for(let z=-13;z<=13;z+=2)cube(scene,1.95,.04,1.95,Math.random()>.5?tile:stone,x,-.08,z);
-for(let i=-14;i<=14;i+=2){cube(scene,1.9,2.4,1,stone,i,1,-14);cube(scene,1.9,2.4,1,stone,i,1,14);cube(scene,1,2.4,1.9,stone,-14,1,i);cube(scene,1,2.4,1.9,stone,14,1,i)}
-for(const [x,z] of [[-9,-9],[9,-9],[-9,9],[9,9]]){cube(scene,.9,3,.9,stone,x,1.2,z);cube(scene,1.1,.2,1.1,gold,x,2.8,z);let fire=ball(scene,.2,mat(0xff963e),x,2.1,z,.7,1.5,.7);let l=new T.PointLight(0xff8c3a,22,7);l.position.set(x,2,z);scene.add(l)}
-function heroModel(){let g=new T.Group(),b=new T.Group();g.add(b);scene.add(g);cube(b,.7,.85,.4,leather,0,1.25,0);cube(b,.8,.14,.46,gold,0,1.6,0);ball(b,.26,mat(0xc6a57d),0,1.92,0,1,1.1,.9);cube(b,.46,.12,.42,steel,0,2.14,0);cube(b,.28,.09,.05,dark,0,2,.25);
-let legs=[],arms=[];for(let s of [-1,1]){let leg=new T.Group();leg.position.set(s*.2,.9,0);b.add(leg);cube(leg,.22,.65,.24,steel,0,-.3,0);cube(leg,.3,.15,.38,dark,0,-.65,.07);legs.push(leg);let arm=new T.Group();arm.position.set(s*.45,1.55,0);b.add(arm);cube(arm,.2,.58,.22,steel,0,-.25,0);arms.push(arm)}
-let sword=cube(b,.08,.8,.1,steel,-.5,1.15,.08);sword.rotation.z=-.2;cube(b,.42,.08,.13,gold,-.5,.78,.08);let shield=new T.Group();shield.position.set(.5,1.2,.18);b.add(shield);cube(shield,.14,.65,.52,red,0,0,0);ball(shield,.12,gold,0,0,.1,1,.5,1);
-return {g,b,legs,arms,sword,shield}}
-function skeleton(){let g=new T.Group(),b=new T.Group();g.add(b);scene.add(g);cube(b,.45,.7,.38,bone,0,1.2,0);ball(b,.26,bone,0,1.75,0);cube(b,.32,.07,.05,dark,0,1.78,.23);ball(b,.05,mat(0xff493d),-.1,1.8,.28);ball(b,.05,mat(0xff493d),.1,1.8,.28);let legs=[],arms=[];for(let s of [-1,1]){let l=new T.Group();l.position.set(s*.14,.9,0);b.add(l);cube(l,.14,.6,.15,bone,0,-.25,0);legs.push(l);let a=new T.Group();a.position.set(s*.3,1.45,0);b.add(a);cube(a,.13,.55,.14,bone,0,-.22,0);arms.push(a)}cube(b,.07,.7,.07,steel,-.42,1,.1);return {g,b,legs,arms}}
-const p=heroModel(),e=skeleton();p.g.position.set(0,0,3);e.g.position.set(0,0,-4);
-let hp=100,st=100,ehp=120,attackT=0,heavy=false,block=false,dodgeT=0,stun=0,enemyCd=1.2,wind=0,dead=false,won=false,started=false,walk=0;let keys={},touch={x:0,y:0},facing=new T.Vector3(0,0,-1),clock=new T.Clock();
-function hud(){document.querySelector('#hp').style.width=hp+'%';document.querySelector('#st').style.width=st+'%';document.querySelector('#ehp').style.width=ehp/120*100+'%';document.querySelector('#hpt').textContent=Math.ceil(hp);document.querySelector('#stt').textContent=Math.ceil(st);document.querySelector('#boss').style.display=started?'block':'none'}
-function msg(s){let el=document.querySelector('#help');el.textContent=s;setTimeout(()=>el.textContent='WASD / flèches · clic : attaque · Maj + clic : lourde · clic droit : bloc · Espace : esquive',850)}
-function spend(n){if(st<n){msg('ENDURANCE INSUFFISANTE');return false}st-=n;return true}
-function hit(){if(p.g.position.distanceTo(e.g.position)>2.7||ehp<=0)return;ehp=Math.max(0,ehp-(heavy?42:24));stun=.35;let d=new T.Vector3().subVectors(e.g.position,p.g.position).normalize();e.g.position.addScaledVector(d,.35);msg('IMPACT !');if(ehp===0){won=true;finish('Gardien vaincu','Tu viens de tester la première boucle de combat de COQ 3D. Cette démo est prête à être évaluée avant la suite.')}}
-function swing(h=false){if(!started||dead||won||attackT||block||dodgeT)return;if(!spend(h?34:18))return;heavy=h;attackT=h?.65:.4;msg(h?'FRAPPE LOURDE':'ATTAQUE')}
-function dodge(){if(!started||dead||won||dodgeT||block||attackT||!spend(28))return;dodgeT=.42;msg('ESQUIVE')}
-function damage(n){if(dodgeT)return;if(block){hp-=n*.18;st=Math.max(0,st-12);msg('BLOCAGE !');if(st<1)block=false}else{hp-=n;msg('VOUS ÊTES TOUCHÉ')}hp=Math.max(0,hp);if(!hp){dead=true;finish('Vous êtes tombé','Le gardien a défendu la crypte. Réessaie en alternant blocage, esquive et attaques.')}}
-function finish(title,desc){document.querySelector('#intro').style.display='grid';document.querySelector('#card').innerHTML='<div style="color:#c8a366;font-size:10px;letter-spacing:.2em">PROTOTYPE DE COMBAT</div><h1>'+title+'</h1><p>'+desc+'</p><button id="again" style="border-radius:8px;width:auto;padding:12px 24px">RECOMMENCER</button>';document.querySelector('#again').onclick=()=>location.reload()}
-window.onkeydown=x=>{keys[x.code]=true;if(x.code==='Space'){x.preventDefault();dodge()}};window.onkeyup=x=>keys[x.code]=false;renderer.domElement.oncontextmenu=x=>x.preventDefault();renderer.domElement.onpointerdown=x=>{if(x.button===0)swing(keys.ShiftLeft||keys.ShiftRight);if(x.button===2)block=true};window.onpointerup=x=>{if(x.button===2)block=false};
-document.querySelectorAll('[data-a]').forEach(btn=>{let a=btn.dataset.a;btn.onpointerdown=x=>{x.preventDefault();if(a==='attack')swing();if(a==='heavy')swing(true);if(a==='dodge')dodge();if(a==='block')block=true};btn.onpointerup=btn.onpointerleave=()=>{if(a==='block')block=false}});
-const pad=document.querySelector('#pad'),nub=document.querySelector('#nub');let pid=null;pad.onpointerdown=x=>{pid=x.pointerId;pad.setPointerCapture(pid);padmove(x)};pad.onpointermove=x=>{if(pid===x.pointerId)padmove(x)};function padmove(x){let r=pad.getBoundingClientRect(),dx=x.clientX-r.left-r.width/2,dy=x.clientY-r.top-r.height/2,l=Math.hypot(dx,dy),k=Math.min(34,l)/(l||1);touch={x:dx*k/34,y:dy*k/34};nub.style.transform='translate('+dx*k+'px,'+dy*k+'px)'}function padend(){pid=null;touch={x:0,y:0};nub.style.transform=''}pad.onpointerup=pad.onpointercancel=padend;
-document.querySelector('#start').onclick=()=>{started=true;document.querySelector('#intro').style.display='none';clock.start();msg('Le gardien vous a repéré')};
-function update(dt,t){let x=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+touch.x,z=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0)+touch.y,v=new T.Vector3(x,0,z);if(v.length()>1)v.normalize();let moving=v.lengthSq()>.02;if(moving&&!dead&&!won){facing.copy(v);p.g.position.addScaledVector(v,(dodgeT?10:block?1.7:4.3)*dt);p.g.position.x=T.MathUtils.clamp(p.g.position.x,-12,12);p.g.position.z=T.MathUtils.clamp(p.g.position.z,-12,12)}
-if(dodgeT){dodgeT=Math.max(0,dodgeT-dt);p.g.position.addScaledVector(facing,7*dt);p.g.scale.y=.76}else p.g.scale.y=T.MathUtils.lerp(p.g.scale.y,1,dt*12);
-if(attackT){let old=attackT;attackT=Math.max(0,attackT-dt);let prog=1-attackT/(heavy?.65:.4);p.sword.rotation.z=-.2-Math.sin(prog*Math.PI)*(heavy?1.9:1.3);if(old>(heavy?.42:.25)&&attackT<=(heavy?.42:.25))hit()}else p.sword.rotation.z=T.MathUtils.lerp(p.sword.rotation.z,-.2,dt*9);
-p.shield.rotation.y=block?-.3:T.MathUtils.lerp(p.shield.rotation.y,0,dt*8);p.arms[1].rotation.x=block?-.8:T.MathUtils.lerp(p.arms[1].rotation.x,0,dt*8);
-walk+=dt*(moving?11:2);p.legs.forEach((l,i)=>l.rotation.x=moving?Math.sin(walk+i*Math.PI)*.5:0);p.arms[0].rotation.x=moving?Math.sin(walk+Math.PI)*.3:0;p.b.position.y=moving?Math.abs(Math.sin(walk*2))*.05:0;
-if(ehp>0&&!won){let d=new T.Vector3().subVectors(p.g.position,e.g.position);d.y=0;let dist=d.length();if(stun>0)stun-=dt;else if(dist>1.7){d.normalize();e.g.position.addScaledVector(d,dt*1.6);e.g.rotation.y=Math.atan2(d.x,d.z);e.legs.forEach((l,i)=>l.rotation.x=Math.sin(t*7+i*Math.PI)*.4)}else{enemyCd-=dt;if(enemyCd<=0&&wind<=0){wind=.55;enemyCd=1.8;msg('LE GARDIEN PRÉPARE UN COUP')}if(wind>0){wind-=dt;e.arms[0].rotation.x=-1.4;if(wind<=0){e.arms[0].rotation.x=.3;if(dist<2.3)damage(18)}}}}
-st=Math.min(100,st+(block?1.5:attackT?5:17)*dt);if(st<1)block=false;
-p.g.rotation.y=Math.atan2(facing.x,facing.z);let target=new T.Vector3(p.g.position.x+8,p.g.position.y+11,p.g.position.z+8);cam.position.lerp(target,1-Math.exp(-dt*3));cam.lookAt(p.g.position.x,0,p.g.position.z);hud()}
-function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.04);if(started&&!dead&&!won)update(dt,clock.elapsedTime);renderer.render(scene,cam)}loop();
-window.onresize=()=>{let a=innerWidth/innerHeight,h=7;cam.left=-h*a/1.43;cam.right=h*a/1.43;cam.top=h;cam.bottom=-h;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)};
-</script></body></html>
+<html lang="fr">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Caves of Qlaude</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      touch-action: none;
+      user-select: none;
+    }
+    body {
+      margin: 0;
+      background: #080b14;
+      color: #fff1d6;
+      font: 14px Georgia;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+    }
+    #ui,
+    #intro {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(ellipse, transparent 48%, #03051099);
+    }
+    #intro {
+      background: linear-gradient(
+        90deg,
+        #070812fa,
+        #070812ab 29%,
+        transparent 62%
+      );
+      display: grid;
+      align-items: center;
+      padding: 6vw;
+    }
+    #card {
+      max-width: min(35vw, 390px);
+      text-shadow: 0 2px 6px black;
+    }
+    h1 {
+      font-size: clamp(38px, 5vw, 78px);
+      font-weight: normal;
+      line-height: 1;
+      margin: 18px 0;
+    }
+    p {
+      font: 15px/1.6 system-ui;
+      color: #d4d4dc;
+    }
+    b,
+    #boss,
+    #help,
+    #stats,
+    button {
+      font: 600 11px system-ui;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+    }
+    b {
+      color: #efbe75;
+    }
+    button {
+      pointer-events: auto;
+      color: inherit;
+      background: #0c111ef0;
+      border: 1px solid #c5995988;
+      padding: 12px;
+      cursor: pointer;
+    }
+    button:hover,
+    button:active,
+    [aria-pressed="true"],
+    #start {
+      background: #f1c383;
+      color: #24180d;
+    }
+    #start {
+      padding: 16px 24px;
+      margin-top: 10px;
+    }
+    nav {
+      position: fixed;
+      right: 14px;
+      top: 14px;
+      z-index: 5;
+    }
+    #stats,
+    #boss,
+    #help {
+      position: absolute;
+      background: #090c16da;
+      padding: 14px;
+      border-top: 1px solid #ac885d;
+    }
+    #stats {
+      left: 16px;
+      top: 14px;
+      width: 22vw;
+    }
+    #boss,
+    #help {
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+    }
+    #boss {
+      top: 14px;
+      width: 32vw;
+    }
+    #help {
+      bottom: 16px;
+      width: max-content;
+      max-width: 94vw;
+      line-height: 1.6;
+    }
+    .bar {
+      background: #30303c;
+      height: 7px;
+      margin: 6px 0;
+    }
+    .fill {
+      height: 100%;
+      background: linear-gradient(90deg, #992039, #ff7263);
+    }
+    #st {
+      background: #5dd8c5;
+    }
+    #actions,
+    #pad {
+      display: none;
+      pointer-events: auto;
+      position: absolute;
+      bottom: 14px;
+    }
+    #actions {
+      right: 14px;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4px;
+    }
+    #actions button {
+      font-size: 10px;
+      padding: 16px 7px;
+      letter-spacing: 0.5px;
+    }
+    #pad {
+      left: 14px;
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      background: #151626aa;
+      border: 1px solid tan;
+    }
+    #nub {
+      margin: 33px;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: tan;
+    }
+    @media (pointer: coarse), (max-width: 700px) {
+      #pad,
+      #actions {
+        display: grid;
+      }
+      #help {
+        bottom: 135px;
+        padding: 5px;
+      }
+      #help:empty {
+        display: none;
+      }
+      #stats,
+      #boss {
+        font-size: 9px;
+        padding: 6px;
+        letter-spacing: 0;
+      }
+      nav button {
+        padding: 8px;
+      }
+      #stats {
+        left: 5px;
+        width: 28vw;
+      }
+      nav {
+        right: 4px;
+      }
+      #card p {
+        font-size: 12px;
+      }
+      #card {
+        max-width: 45vw;
+      }
+      #start {
+        padding: 10px;
+      }
+    }
+    @media (max-aspect-ratio: 4/5) {
+      #intro {
+        align-items: end;
+        background: linear-gradient(transparent 32%, #060916 76%);
+      }
+      #card {
+        max-width: 100%;
+      }
+      h1 {
+        margin: 10px 0;
+      }
+    }
+  </style>
+  <div id="ui" hidden>
+    <div id="stats">
+      <span data-t="Vie|Health"></span> <span id="hpt"></span>
+      <div class="bar"><div class="fill" id="hp"></div></div>
+      <span data-t="Endurance|Stamina"></span> <span id="stt"></span>
+      <div class="bar"><div class="fill" id="st"></div></div>
+    </div>
+    <div id="boss">
+      <span data-t="Gardien des cryptes|Crypt guardian"></span>
+      <div class="bar"><div class="fill" id="ehp"></div></div>
+    </div>
+    <div id="help"></div>
+    <div id="pad"><div id="nub"></div></div>
+    <div id="actions">
+      <button data-a="dodge" data-t="Esquive|Roll"></button
+      ><button data-a="block" data-t="Garde|Block"></button
+      ><button data-a="heavy" data-t="Lourde|Heavy"></button
+      ><button data-a="attack" data-t="Attaque|Attack"></button>
+    </div>
+  </div>
+  <div id="intro">
+    <div id="card">
+      <b>Caves of Qlaude &nbsp; / &nbsp; 3D</b>
+      <h1></h1>
+      <p></p>
+      <button id="start"></button>
+    </div>
+  </div>
+  <nav>
+    <button lang="fr" aria-label="Français">FR</button
+    ><button lang="en" aria-label="English">EN</button>
+  </nav>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as T from "three";
+    const scene = new T.Scene();
+    scene.background = new T.Color(0x111923);
+    scene.fog = new T.Fog(0x111923, 17, 36);
+    const cam = new T.OrthographicCamera(-10, 10, 7, -7, 0.1, 100);
+    cam.position.set(10, 13, 10);
+    cam.lookAt(0, 0, 0);
+    const renderer = new T.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.PCFSoftShadowMap;
+    renderer.outputColorSpace = T.SRGBColorSpace;
+    document.body.appendChild(renderer.domElement);
+    scene.add(new T.HemisphereLight(0xa9b9ce, 0x292019, 2));
+    const sun = new T.DirectionalLight(0xffd9aa, 3);
+    sun.position.set(-6, 13, 7);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    scene.add(sun);
+    const mat = (c, r = 0.8, m = 0) =>
+      new T.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+    const stone = mat(0x44454b),
+      tile = mat(0x383b40),
+      steel = mat(0x9aa8b3, 0.3, 0.7),
+      gold = mat(0xc29a5a, 0.4, 0.5),
+      leather = mat(0x405064),
+      bone = mat(0xd2c6ac),
+      dark = mat(0x191b20),
+      red = mat(0x873b39);
+    function cube(p, w, h, d, m, x, y, z) {
+      let o = new T.Mesh(new T.BoxGeometry(w, h, d), m);
+      o.position.set(x, y, z);
+      o.castShadow = true;
+      o.receiveShadow = true;
+      p.add(o);
+      return o;
+    }
+    function ball(p, r, m, x, y, z, sx = 1, sy = 1, sz = 1) {
+      let o = new T.Mesh(new T.SphereGeometry(r, 12, 10), m);
+      o.position.set(x, y, z);
+      o.scale.set(sx, sy, sz);
+      o.castShadow = true;
+      p.add(o);
+      return o;
+    }
+    scene.fog = null;
+    scene.background.set(0x080b17);
+    sun.color.set(0xb9d7ff);
+    sun.intensity = 2;
+    scene.children[0].intensity = 1.25;
+    Object.assign(sun.shadow.camera, {
+      left: -9,
+      right: 9,
+      top: 9,
+      bottom: -9,
+    });
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.normalBias = 0.025;
+    const group = (parent, x = 0, y = 0, z = 0) => {
+      let o = new T.Group();
+      parent.add(o);
+      o.position.set(x, y, z);
+      return o;
+    };
+    function taper(parent, x, y, z, a, b, h, m, n = 8) {
+      let o = new T.Mesh(new T.CylinderGeometry(a, b, h, n), m);
+      o.position.set(x, y, z);
+      o.castShadow = o.receiveShadow = true;
+      parent.add(o);
+      return o;
+    }
+    const glow = (c) => new T.MeshBasicMaterial({ color: c }),
+      ice = glow(0x64ffff),
+      fire = glow(0xffcb62),
+      ruby = glow(0xff4033),
+      blue = mat(0x13697f),
+      cloth = mat(0x86112d);
+    let tex = document.createElement("canvas");
+    tex.width = tex.height = 256;
+    let ctx = tex.getContext("2d");
+    ctx.fillStyle = "#bbbaca";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 22000; i++) {
+      ctx.fillStyle = Math.random() < 0.5 ? "#11132524" : "#ffffff19";
+      ctx.fillRect(
+        Math.random() * 256,
+        Math.random() * 256,
+        Math.random() * 6,
+        Math.random() * 3,
+      );
+    }
+    for (let i = 0; i < 6; i++) {
+      ctx.strokeStyle = "#13132280";
+      ctx.beginPath();
+      let x = Math.random() * 256,
+        y = 0;
+      ctx.moveTo(x, y);
+      for (let j = 0; j < 10; j++)
+        ctx.lineTo((x += Math.random() * 20 - 10), (y += Math.random() * 13));
+      ctx.stroke();
+    }
+    let map = new T.CanvasTexture(tex);
+    map.colorSpace = T.SRGBColorSpace;
+    const bricks = [0x636981, 0x54596d, 0x777a8b, 0x686b76].map(
+      (color) =>
+        new T.MeshStandardMaterial({
+          color,
+          map,
+          bumpMap: map,
+          bumpScale: 0.04,
+        }),
+    );
+    let rock = () => bricks[Math.floor(Math.random() * 4)];
+    cube(scene, 11, 0.5, 11, dark, 0, -0.3, 0);
+    for (let i = -5; i <= 5; i++)
+      for (let j = -5; j <= 5; j++) {
+        let o = cube(scene, 0.984, 0.14, 0.984, rock(), i, -0.07, j);
+        o.rotation.y = (Math.floor(Math.random() * 4) * Math.PI) / 2;
+        o.castShadow = false;
+      }
+    function ring(parent, r, w, m, y) {
+      let o = new T.Mesh(new T.RingGeometry(r - w, r, 96), m);
+      o.rotation.x = -Math.PI / 2;
+      o.position.y = y;
+      parent.add(o);
+      return o;
+    }
+    for (let r of [2.7, 2.77, 3.22, 3.28]) ring(scene, r, 0.026, gold, 0.013);
+    for (let i = 0; i < 32; i++) {
+      let a = group(scene);
+      a.rotation.y = (i * Math.PI) / 16;
+      cube(a, 0.04, 0.02, 0.25, gold, 0, 0.013, 3);
+      cube(a, 0.12, 0.02, 0.12, i % 4 ? gold : ice, 0, 0.018, 2.88).rotation.y =
+        0.785;
+    }
+    let flames = [];
+    for (let side = 0; side < 2; side++) {
+      let wall = group(scene);
+      wall.rotation.y = (side * Math.PI) / 2;
+      for (let i = -4; i <= 4; i++)
+        for (let j = 0; j < 6; j++)
+          cube(
+            wall,
+            1.31,
+            0.48,
+            0.79,
+            rock(),
+            i * 1.33 + (j % 2) * 0.5,
+            0.25 + j * 0.5,
+            -5.7,
+          );
+      for (let x of [-4.96, -2.6, 2.6, 5]) {
+        for (let j = 0; j < 6; j++)
+          cube(wall, 0.82, 0.57, 0.88, rock(), x, 0.29 + j * 0.58, -5.2);
+        for (let y of [0.15, 2.9, 3.45])
+          cube(wall, 1, 0.19, 1, y === 2.9 ? gold : stone, x, y, -5.2);
+      }
+      for (let s of [-1, 1]) {
+        cube(wall, 1.14, 2.35, 0.08, cloth, s * 3.8, 1.78, -5.21);
+        cube(wall, 0.54, 0.54, 0.09, gold, s * 3.8, 1.95, -5.14).rotation.z =
+          0.785;
+        cube(wall, 0.34, 0.34, 0.09, cloth, s * 3.8, 1.95, -5.08).rotation.z =
+          0.785;
+        let f = group(wall, s * 2.6, 1.65, -4.39);
+        cube(f, 0.13, 0.75, 0.14, dark, 0, -0.4, 0);
+        taper(f, 0, 0, 0, 0.31, 0.14, 0.3, gold);
+        flames.push(taper(f, 0, 0.44, 0, 0.01, 0.24, 0.7, fire));
+        let light = new T.PointLight(0xff7926, 19, 6);
+        light.position.set(0, 0.52, 0.4);
+        f.add(light);
+        let c = document.createElement("canvas");
+        c.width = c.height = 128;
+        let k = c.getContext("2d"),
+          grad = k.createRadialGradient(64, 64, 0, 64, 64, 64);
+        grad.addColorStop(0, "#ff932f");
+        grad.addColorStop(1, "#ff470000");
+        k.fillStyle = grad;
+        k.fillRect(0, 0, 128, 128);
+        let halo = new T.Sprite(
+          new T.SpriteMaterial({
+            map: new T.CanvasTexture(c),
+            blending: T.AdditiveBlending,
+            depthWrite: false,
+          }),
+        );
+        halo.scale.setScalar(2.5);
+        halo.position.y = 0.42;
+        f.add(halo);
+      }
+      cube(wall, 2.9, 2.15, 0.2, dark, 0, 1, -5.15);
+      for (let i = -5; i <= 5; i++)
+        cube(wall, 0.12, 2.7, 0.2, steel, i * 0.25, 1.35, -5);
+      for (let i = -5; i <= 5; i++) {
+        let a = i * 0.28;
+        cube(
+          wall,
+          0.45,
+          0.58,
+          0.6,
+          rock(),
+          1.6 * Math.sin(a),
+          1.48 + 1.6 * Math.cos(a),
+          -4.96,
+        ).rotation.z = -a;
+      }
+    }
+    function fighter(boss) {
+      let g = group(scene),
+        b = group(g),
+        legs = [],
+        arms = [],
+        m = boss ? bone : steel,
+        trim = boss ? cloth : blue;
+      taper(b, 0, 0.88, 0, 0.29, 0.44, 0.45, trim);
+      taper(b, 0, 1.3, 0, 0.46, 0.29, 0.58, boss ? dark : m);
+      taper(b, 0, 1.06, 0, 0.38, 0.37, 0.12, gold);
+      cube(b, 0.68, 1.16, 0.08, trim, 0, 1.08, -0.37).rotation.x = 0.18;
+      for (let s of [-1, 1]) {
+        let l = group(b, s * 0.21, 0.78, 0);
+        legs.push(l);
+        taper(l, 0, -0.31, 0, 0.14, 0.12, 0.66, m);
+        cube(l, 0.27, 0.24, 0.4, dark, 0, -0.64, 0.06);
+        let a = group(b, s * 0.51, 1.48, 0);
+        arms.push(a);
+        taper(a, 0, -0.3, 0, 0.14, 0.115, 0.64, m);
+        ball(a, 0.25, boss ? dark : blue, 0, 0, 0, 1, 0.86, 1);
+        taper(a, 0, -0.08, 0, 0.25, 0.26, 0.08, gold);
+        ball(a, 0.15, dark, 0, -0.59, 0);
+        if (boss) {
+          taper(b, s * 0.32, 2.21, 0, 0.01, 0.15, 0.65, gold).rotation.z =
+            -s * 0.5;
+          for (let j = 0; j < 3; j++)
+            cube(
+              b,
+              0.32,
+              0.068,
+              0.13,
+              bone,
+              s * 0.19,
+              1.48 - j * 0.14,
+              0.32,
+            ).rotation.z = 0.24 * s;
+        }
+      }
+      ball(b, 0.365, m, 0, 1.93, 0, 1, 1.09, 1);
+      cube(b, 0.55, 0.19, 0.15, dark, 0, 1.94, 0.27);
+      for (let s of [-1, 1])
+        cube(
+          b,
+          0.153,
+          0.053,
+          0.09,
+          boss ? ruby : ice,
+          s * 0.14,
+          1.94,
+          0.32,
+        ).rotation.z = s * 0.2;
+      if (boss) {
+        for (let i = -2; i <= 2; i++)
+          cube(b, 0.061, 0.14, 0.13, bone, i * 0.076, 1.74, 0.29);
+      } else {
+        cube(b, 0.08, 0.48, 0.1, gold, 0, 1.99, 0.36);
+        ball(b, 0.27, cloth, 0, 2.36, -0.13, 0.35, 0.8, 1.6);
+      }
+      let sword = group(arms[0], 0, -0.6, 0);
+      cube(sword, 0.5, 0.09, 0.12, gold, 0, 0, 0.23);
+      cube(sword, 0.15, 0.08, 1.07, m, 0, 0, 0.8);
+      cube(sword, 0.035, 0.09, 1, boss ? ruby : ice, 0, 0, 0.78);
+      taper(sword, 0, 0, 1.45, 0, 0.11, 0.26, m, 4).rotation.x = 1.57;
+      let shield = group(arms[1], 0, -0.51, 0.26);
+      if (!boss) {
+        for (let i = 0; i < 3; i++)
+          taper(
+            shield,
+            0,
+            0,
+            i * 0.07,
+            [0.49, 0.42, 0.15][i],
+            [0.49, 0.42, 0.15][i],
+            0.09,
+            [gold, blue, gold][i],
+          ).rotation.x = 1.57;
+      } else g.scale.setScalar(1.19);
+      return { g, b, legs, arms, sword, shield };
+    }
+    const p = fighter(false),
+      e = fighter(true);
+    p.g.position.set(1.35, 0, -1.35);
+    e.g.position.set(-1.35, 0, 1.35);
+    let hp = 100,
+      st = 100,
+      ehp = 120,
+      attackT = 0,
+      heavy = false,
+      block = false,
+      dodgeT = 0,
+      stun = 0,
+      enemyCd = 1.2,
+      wind = 0,
+      dead = false,
+      won = false,
+      started = false,
+      walk = 0;
+    let keys = {},
+      touch = { x: 0, y: 0 },
+      facing = new T.Vector3(0, 0, -1),
+      clock = new T.Clock();
+    function hud() {
+      document.querySelector("#hp").style.width = hp + "%";
+      document.querySelector("#st").style.width = st + "%";
+      document.querySelector("#ehp").style.width = (ehp / 120) * 100 + "%";
+      document.querySelector("#hpt").textContent = Math.ceil(hp);
+      document.querySelector("#stt").textContent = Math.ceil(st);
+      document.querySelector("#boss").style.display = started
+        ? "block"
+        : "none";
+    }
+    function spend(n) {
+      if (st < n) {
+        msg("ENDURANCE INSUFFISANTE|Not enough stamina");
+        return false;
+      }
+      st -= n;
+      return true;
+    }
+    function hit() {
+      if (p.g.position.distanceTo(e.g.position) > 2.7 || ehp <= 0) return;
+      ehp = Math.max(0, ehp - (heavy ? 42 : 24));
+      stun = heavy ? 0.25 : 0.08;
+      let d = new T.Vector3()
+        .subVectors(e.g.position, p.g.position)
+        .normalize();
+      e.g.position.addScaledVector(d, 0.35);
+      msg("IMPACT !|Hit!");
+      if (ehp === 0) {
+        won = true;
+        finish();
+      }
+    }
+    function swing(h = false) {
+      if (!started || dead || won || attackT || block || dodgeT) return;
+      if (!spend(h ? 34 : 18)) return;
+      heavy = h;
+      attackT = h ? 0.65 : 0.4;
+      msg(h ? "FRAPPE LOURDE|Heavy strike" : "ATTAQUE|Strike");
+    }
+    function dodge() {
+      if (!started || dead || won || dodgeT || block || attackT || !spend(28))
+        return;
+      dodgeT = 0.42;
+      msg("ESQUIVE|Roll");
+    }
+    function damage(n) {
+      if (dodgeT) return;
+      if (block && guard > 0) {
+        stun = 1.15;
+        msg("Parade parfaite|Perfect parry");
+        return;
+      }
+      if (block) {
+        hp -= n * 0.18;
+        st = Math.max(0, st - 12);
+        msg("BLOCAGE !|Blocked!");
+        if (st < 1) block = false;
+      } else {
+        hp -= n;
+        msg("VOUS ÊTES TOUCHÉ|You were hit");
+      }
+      hp = Math.max(0, hp);
+      if (!hp) {
+        dead = true;
+        finish();
+      }
+    }
+    window.onkeydown = (x) => {
+      keys[x.code] = true;
+      if (x.code === "Space") {
+        x.preventDefault();
+        dodge();
+      }
+    };
+    window.onkeyup = (x) => (keys[x.code] = false);
+    renderer.domElement.oncontextmenu = (x) => x.preventDefault();
+    renderer.domElement.onpointerdown = (x) => {
+      if (x.button === 0) swing(keys.ShiftLeft || keys.ShiftRight);
+      if (x.button === 2) defend();
+    };
+    window.onpointerup = (x) => {
+      if (x.button === 2) block = false;
+    };
+    document.querySelectorAll("[data-a]").forEach((btn) => {
+      let a = btn.dataset.a;
+      btn.onpointerdown = (x) => {
+        x.preventDefault();
+        if (a === "attack") swing();
+        if (a === "heavy") swing(true);
+        if (a === "dodge") dodge();
+        if (a === "block") defend();
+      };
+      btn.onpointercancel =
+        btn.onpointerup =
+        btn.onpointerleave =
+          () => {
+            if (a === "block") block = false;
+          };
+    });
+    const pad = document.querySelector("#pad"),
+      nub = document.querySelector("#nub");
+    let pid = null;
+    pad.onpointerdown = (x) => {
+      pid = x.pointerId;
+      pad.setPointerCapture(pid);
+      padmove(x);
+    };
+    pad.onpointermove = (x) => {
+      if (pid === x.pointerId) padmove(x);
+    };
+    function padmove(x) {
+      let r = pad.getBoundingClientRect(),
+        dx = x.clientX - r.left - r.width / 2,
+        dy = x.clientY - r.top - r.height / 2,
+        l = Math.hypot(dx, dy),
+        k = Math.min(34, l) / (l || 1);
+      touch = { x: (dx * k) / 34, y: (dy * k) / 34 };
+      nub.style.transform = "translate(" + dx * k + "px," + dy * k + "px)";
+    }
+    function padend() {
+      pid = null;
+      touch = { x: 0, y: 0 };
+      nub.style.transform = "";
+    }
+    pad.onpointerup = pad.onpointercancel = padend;
+    document.querySelector("#start").onclick = () => {
+      if (started) return location.reload();
+      started = true;
+      document.querySelector("#ui").hidden = false;
+      document.querySelector("#intro").style.display = "none";
+      clock.start();
+      msg("Le gardien vous a repéré|The guardian spotted you");
+    };
+    function update(dt, t) {
+      let x =
+          (keys.KeyD || keys.ArrowRight ? 1 : 0) -
+          (keys.KeyA || keys.ArrowLeft ? 1 : 0) +
+          touch.x,
+        z =
+          (keys.KeyS || keys.ArrowDown ? 1 : 0) -
+          (keys.KeyW || keys.ArrowUp ? 1 : 0) +
+          touch.y,
+        v = new T.Vector3((x + z) * 0.707, 0, (z - x) * 0.707);
+      if (v.length() > 1) v.normalize();
+      let moving = v.lengthSq() > 0.02;
+      if (moving && !dead && !won) {
+        facing.copy(v).normalize();
+        p.g.position.addScaledVector(v, (dodgeT ? 0 : block ? 1.7 : 4.3) * dt);
+        p.g.position.x = T.MathUtils.clamp(p.g.position.x, -12, 12);
+        p.g.position.z = T.MathUtils.clamp(p.g.position.z, -12, 12);
+      }
+      if (dodgeT) {
+        dodgeT = Math.max(0, dodgeT - dt);
+        p.g.position.addScaledVector(facing, 7 * dt);
+        p.g.scale.y = 0.76;
+      } else p.g.scale.y = T.MathUtils.lerp(p.g.scale.y, 1, dt * 12);
+      guard -= dt;
+      for (let a of [p, e])
+        for (let k of ["x", "z"])
+          a.g.position[k] = T.MathUtils.clamp(a.g.position[k], -3.95, 3.95);
+      if (attackT) {
+        let old = attackT;
+        attackT = Math.max(0, attackT - dt);
+        let prog = 1 - attackT / (heavy ? 0.65 : 0.4);
+        p.sword.rotation.y = -1.6 + 2.65 * Math.sin(prog * Math.PI);
+        p.sword.rotation.x = heavy ? -1.3 + 1.55 * Math.sin(prog * Math.PI) : 0;
+        if (old > (heavy ? 0.42 : 0.25) && attackT <= (heavy ? 0.42 : 0.25))
+          hit();
+      } else p.sword.rotation.set(0, 0, 0);
+      p.shield.rotation.y = block
+        ? -0.3
+        : T.MathUtils.lerp(p.shield.rotation.y, 0, dt * 8);
+      p.arms[1].rotation.x = block
+        ? -0.8
+        : T.MathUtils.lerp(p.arms[1].rotation.x, 0, dt * 8);
+      walk += dt * (moving ? 11 : 2);
+      p.legs.forEach(
+        (l, i) =>
+          (l.rotation.x = moving ? Math.sin(walk + i * Math.PI) * 0.5 : 0),
+      );
+      p.arms[0].rotation.x = moving ? Math.sin(walk + Math.PI) * 0.3 : 0;
+      p.b.position.y = moving ? Math.abs(Math.sin(walk * 2)) * 0.05 : 0;
+      if (ehp > 0 && !won) {
+        let d = new T.Vector3().subVectors(p.g.position, e.g.position);
+        d.y = 0;
+        let dist = d.length();
+        if (stun > 0) {
+          stun -= dt;
+          wind = 0;
+        } else if (dist > 1.7 && wind <= 0) {
+          d.normalize();
+          e.g.position.addScaledVector(d, dt * 1.6);
+          e.g.rotation.y = Math.atan2(d.x, d.z);
+          e.legs.forEach(
+            (l, i) => (l.rotation.x = Math.sin(t * 7 + i * Math.PI) * 0.4),
+          );
+        } else {
+          enemyCd -= dt;
+          if (enemyCd <= 0 && wind <= 0) {
+            wind = 0.55;
+            enemyCd = 1.8;
+            msg("LE GARDIEN PRÉPARE UN COUP|Incoming strike");
+          }
+          if (wind > 0) {
+            wind -= dt;
+            e.arms[0].rotation.x = -1.4;
+            if (wind <= 0) {
+              e.arms[0].rotation.x = 0.3;
+              if (dist < 2.3) damage(18);
+            }
+          }
+        }
+      }
+      st = Math.min(100, st + (block ? 1.5 : attackT ? 5 : 17) * dt);
+      if (st < 1) block = false;
+      hud();
+    }
+    const $ = (s) => document.querySelector(s);
+    let lang = "fr",
+      notice = "",
+      timer,
+      ending = 0;
+    try {
+      lang = localStorage.getItem("coq3d.lang") === "en" ? "en" : "fr";
+    } catch {}
+    const tr = (s) => s.split("|")[lang === "en" ? 1 : 0];
+    function translate() {
+      document.documentElement.lang = lang;
+      document
+        .querySelectorAll("nav button")
+        .forEach((b) => b.setAttribute("aria-pressed", b.lang === lang));
+      document
+        .querySelectorAll("[data-t]")
+        .forEach((el) => (el.textContent = tr(el.dataset.t)));
+      $("h1").textContent = tr(
+        won
+          ? "Gardien vaincu|Guardian defeated"
+          : dead
+            ? "Tu es tombé|You fell"
+            : "Les cryptes oubliées|The Forgotten Crypts",
+      );
+      $("p").textContent = tr(
+        won
+          ? "La voie est libre. Merci d’avoir testé la démo !|The way is clear. Thanks for playing!"
+          : dead
+            ? "Lève ta garde quand le cercle rouge apparaît.|Raise your shield when the red circle appears."
+            : "Affronte le gardien. Bloque au dernier instant pour le déstabiliser, puis riposte.|Face the guardian. Block at the last moment to stagger it, then strike back.",
+      );
+      $("#start").textContent = tr(
+        started
+          ? "Rejouer|Play again"
+          : "Entrer dans la crypte|Enter the crypt",
+      );
+      $("#help").textContent = notice
+        ? tr(notice)
+        : matchMedia("(pointer:coarse),(max-width:700px)").matches
+          ? ""
+          : tr(
+              "WASD / flèches · Clic gauche pour frapper · Maj + clic pour frapper fort · Clic droit pour bloquer · Espace pour rouler|WASD / arrows · Left click to strike · Shift + click for heavy · Right click to block · Space to roll",
+            );
+    }
+    document.querySelectorAll("nav button").forEach(
+      (b) =>
+        (b.onclick = () => {
+          lang = b.lang;
+          try {
+            localStorage.setItem("coq3d.lang", lang);
+          } catch {}
+          translate();
+        }),
+    );
+    function msg(s) {
+      notice = s;
+      translate();
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        notice = "";
+        translate();
+      }, 950);
+    }
+    function finish() {
+      ending = 0.85;
+    }
+    let guard = 0;
+    function defend() {
+      if (!attackT && !dodgeT && st >= 12) {
+        block = true;
+        guard = 0.2;
+      }
+    }
+    const warning = ring(e.g, 1.96, 0.06, ruby, 0.05);
+    function resize() {
+      let a = innerWidth / innerHeight,
+        h = Math.max(4.45, 3.85 / a);
+      Object.assign(cam, { left: -h * a, right: h * a, top: h, bottom: -h });
+      cam.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+      translate();
+    }
+    window.onresize = resize;
+    resize();
+    function render(t, dt) {
+      flames.forEach((f, i) => {
+        f.scale.y = 1 + 0.22 * Math.sin(13 * t + i);
+        f.rotation.z = 0.15 * Math.sin(t * 9 + i);
+      });
+      warning.visible = wind > 0 && !won && !dead;
+      warning.scale.setScalar(1 - Math.max(0, wind) * 0.6);
+      for (let a of [p, e]) {
+        let other = a === p ? e : p;
+        a.g.rotation.y = started
+          ? Math.atan2(
+              other.g.position.x - a.g.position.x,
+              other.g.position.z - a.g.position.z,
+            )
+          : a === p
+            ? -0.25
+            : 1.55;
+        a.b.position.y += 0.018 * Math.sin(t * 3);
+        let fallen = a === p ? dead : won;
+        if (fallen) {
+          a.b.rotation.x = Math.max(-1.5, a.b.rotation.x - dt * 3);
+          a.b.position.y = 0.3;
+        }
+      }
+      if (!won && !dead) {
+        e.b.position.y = 0.03 * Math.sin(t * 3);
+        e.b.rotation.x = stun > 0 ? -0.36 : wind > 0 ? -0.18 : 0;
+        e.arms[0].rotation.x =
+          wind > 0 ? -1.8 + 1.95 * Math.pow(1 - wind / 0.55, 5) : -0.32;
+        p.arms[0].rotation.x = attackT ? -0.55 : -0.22;
+        p.arms[1].rotation.x = block ? -1.07 : -0.18;
+        p.shield.position.x = block ? -0.45 : 0;
+        p.b.rotation.x = dodgeT ? 2 * Math.PI * (1 - dodgeT / 0.42) : 0;
+        if (dodgeT) p.b.position.y = 1.25 * (1 - Math.cos(p.b.rotation.x));
+      }
+      let x = started ? p.g.position.x * 0.55 : -1.7,
+        z = started ? p.g.position.z * 0.55 : 1.7,
+        y = !started && innerWidth / innerHeight < 0.8 ? -1.6 : 0.68;
+      if (innerWidth / innerHeight < 0.8) { x = 0; z = 0; }
+      cam.position.set(x + 9, y + 10, z + 9);
+      cam.lookAt(x, y, z);
+      renderer.render(scene, cam);
+    }
+    function loop() {
+      requestAnimationFrame(loop);
+      let dt = Math.min(clock.getDelta(), 0.05);
+      if (started && !dead && !won) update(dt, clock.elapsedTime);
+      else if (!started) p.b.position.y = 0;
+      if (ending > 0 && (ending -= dt) <= 0) {
+        $("#ui").hidden = true;
+        $("#intro").style.display = "grid";
+        translate();
+      }
+      render(clock.elapsedTime, dt);
+    }
+    loop();
+  </script>
+</html>
