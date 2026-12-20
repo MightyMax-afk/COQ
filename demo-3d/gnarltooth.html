@@ -2048,6 +2048,8 @@ nav button,#back{height:40px;min-width:44px}
           );
         oval(haft, gold, 1.07, 0, 0, 0.098, 0.096, 0.096);
         rod(haft, plate, [1.075, 0, 0], [1.363, 0, 0], 0.079, 0.001, 8);
+        // Roll the head around the shaft toward local +Z. Leave the grip and both paws fixed.
+        const bladeStart = batches.get(haft)[0].length;
         let outline = [
           [-1.092, 0.169],
           [-1.524, 0.168],
@@ -2100,6 +2102,14 @@ nav button,#back{height:40px;min-width:44px}
         }
         for (let x of [-1.147, -1.23])
           rod(haft, bronze, [x, 0, 0], [x + 0.067, 0, 0], 0.132, 0.132, 12);
+        const bladeXYZ = batches.get(haft)[0],
+          rollAngle = (-38 * PI) / 180;
+        for (let i = bladeStart; i < bladeXYZ.length; i += 3) {
+          const y = bladeXYZ[i + 1],
+            z = bladeXYZ[i + 2];
+          bladeXYZ[i + 1] = y * Math.cos(rollAngle) - z * Math.sin(rollAngle);
+          bladeXYZ[i + 2] = y * Math.sin(rollAngle) + z * Math.cos(rollAngle);
+        }
       } else if (beast) {
         let hide = wyrm
           ? 0x772821
