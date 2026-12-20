@@ -6143,11 +6143,6 @@ outgoingLight+=magic*vec3(.72,.21,1.68)*eyePulse;outgoingLight+=venom*vec3(.054,
                 0.84 + 0.17 * Math.sin(3 * t) + 0.85 * prep;
             o.amethyst.rotation.y = t * 1.43 + 1.4 * cut;
             o.amethyst.position.y = 1.354 + 0.024 * Math.sin(3.4 * t);
-            o.book.position.set(
-              0.098,
-              0.337 + 0.039 * Math.sin(t * 2.72) + 0.053 * prep - 0.105 * cut,
-              0.123,
-            );
             o.book.quaternion
               .setFromEuler(new T.Euler(...u, "YXZ"))
               .invert()
@@ -6161,6 +6156,10 @@ outgoingLight+=magic*vec3(.72,.21,1.68)*eyePulse;outgoingLight+=venom*vec3(.054,
                   ),
                 ),
               );
+            // Offset along the book's normal so wrist rotation preserves palm clearance.
+            o.book.position
+              .set(0.014, 0.218 + 0.009 * Math.sin(t * 2.72) + 0.012 * prep, 0)
+              .applyQuaternion(o.book.quaternion);
           }
           h.rotation.y = -0.86 * b.rotation.y + 0.041 * Math.sin(t * 1.4);
           h.rotation.x = -b.rotation.x * 0.63;
