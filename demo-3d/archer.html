@@ -7732,7 +7732,7 @@ if (gobRig) {
  items[0].rotation.set(.05,.049*a,.04*a)
  legs.forEach((l,i)=>{let step=(i?1:-1)*a;l.rotation.x=.49*step+(i?-.11:.11)*aim;arch[i?'gobKneeL':'gobKneeR'].rotation.x=.62*Math.max(0,step)})
  const local=v=>v.applyAxisAngle(Y,-b.rotation.y)
- let grip=local(new V(.338-.823*aim,1.024+.298*aim+.036*a,.8+.303*aim))
+ let grip=local(new V(.143-.628*aim,.947+.375*aim+.036*a,.861+.242*aim))
  let rot=new T.Quaternion().setFromEuler(new T.Euler(.23*relax,.69*relax-.01*aim-b.rotation.y,-.59*relax-.237*aim,'YXZ'))
  let place=(x,y,z)=>new V(x,y,z).applyQuaternion(rot).add(grip)
  let bow=arch.shortbow,arrow=arch.shaft
@@ -7754,9 +7754,9 @@ if (gobRig) {
  }
  for(let d of [-1,1]){
   span(arch['string'+d],place(0,d*.889,-.324),notch)
-  let hand=arch['hand'+d],target=d>0?grip:right,shoulder=new V(d*.364,1.32,0)
+  let hand=arch['hand'+d],target=d>0?grip:right,shoulder=new V(d*.364,1.32,d<0?.082:0)
   let dir=target.clone().sub(shoulder),len=dir.length();dir.normalize()
-  let pole=local(new V(d, d>0?-.96:-1+1.33*aim,-.53))
+  let pole=d>0?local(new V(1,-.96,-.53)):new V(-1,.16+.76*aim,1.13)
   pole.addScaledVector(dir,-pole.dot(dir)).normalize()
   let elbow=shoulder.clone().lerp(target,.49).addScaledVector(pole,Math.sqrt(Math.max(.003,.478**2-len**2/4)))
   span(arch['upper'+d],shoulder,elbow);span(arch['lower'+d],elbow,target)
