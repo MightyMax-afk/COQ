@@ -2110,7 +2110,79 @@ nav button,#back{height:40px;min-width:44px}
           bladeXYZ[i + 1] = y * Math.cos(rollAngle) - z * Math.sin(rollAngle);
           bladeXYZ[i + 2] = y * Math.sin(rollAngle) + z * Math.cos(rollAngle);
         }
-      } else if (beast) {
+      } else if(id==='rat'&&!elite){
+ const russet=0x89502c,fur=0x694027,deep=0x39231f,cream=0xd7a373,skin=0xa8584b,rose=0xd17d68,bone=0xf4cd90
+ head.position.set(0,.91,.534)
+ lathe(body,fur,0,0,0,[[.245,0,0],[.32,.393,.533,-.129],[.54,.55,.797,-.141],[.831,.57,.866,-.142],[1.08,.477,.703,-.182],[1.29,.36,.482,-.29],[1.38,.165,.216,-.32],[1.42,0,0,-.35]],24)
+ oval(body,cream,0,.591,.359,.341,.30,.225,16)
+ lathe(head,russet,0,0,0,[[-.278,.173,.231,.117],[-.19,.41,.368,.059],[-.02,.489,.448],[.222,.416,.388,-.023],[.348,.313,.268,-.052],[.424,.134,.141,-.051],[.441,0,0]],24)
+ const jaw=joint(head,0,-.194,.29);jaw.name='mandible'
+ // Taper from the cheek hinges into the chin.
+ lathe(jaw,0x975532,0,0,0,[[-.162,0,0,.232],[-.149,.084,.123,.21],[-.109,.14,.201,.154],[-.065,.179,.229,.123],[-.018,.206,.219,.096],[.022,.163,.147,.032],[.045,0,0,0]],20)
+ lathe(jaw,0xcd9060,0,0,0,[[-.17,0,0,.229],[-.148,.096,.113,.238],[-.105,.126,.164,.221],[-.079,.124,.165,.216],[-.065,0,0,.216]],16)
+ oval(head,0x290f10,0,-.215,.424,.206,.048,.229,16)
+ oval(jaw,0x361315,0,-.024,.168,.179,.054,.196,16)
+ oval(jaw,0x993c3d,0,.004,.187,.109,.031,.134,14)
+ oval(jaw,0x6b2828,0,-.033,.311,.113,.049,.048,14)
+ lathe(head,russet,0,0,0,[[-.218,.19,.205,.458],[-.131,.27,.297,.416],[-.025,.218,.261,.401],[.15,.134,.161,.254],[.195,0,0,.278]],18)
+ oval(head,0x612c30,0,-.084,.732,.134,.086,.077,16)
+ oval(head,rose,0,-.048,.767,.095,.045,.036)
+ for(let d of [-1,1]){
+  const ear=joint(head,d*.359,.264,-.096);ear.name=d<0?'earA':'earB'
+  ear.rotation.z=-d*.48;ear.rotation.y=d*.41
+  oval(ear,deep,0,.146,0,.234,.278,.097,18)
+  oval(ear,russet,0,.159,.018,.224,.258,.096,18)
+  oval(ear,skin,0,.157,.054,.184,.218,.077,18)
+  oval(ear,0x783732,0,.137,.083,.133,.159,.056,16)
+  arc(ear,rose,t=>[d*(.097*Math.sin(t*3.5)-.027),.046+.225*t,.135],.014,8)
+  oval(head,0xc28757,d*.117,-.14,.564,.151,.103,.154,14)
+  oval(head,deep,d*.065,-.089,.797,.029,.021,.014)
+  // Curved cutting edges and a recessed lower pair.
+  lathe(head,0xe2ad6c,d*.042,0,0,[[-.321,.031,.009,.679],[-.303,.038,.026,.693],[-.264,.039,.035,.703],[-.215,.04,.036,.695],[-.194,.032,.028,.667]],10)
+  lathe(jaw,bone,d*.035,0,0,[[-.057,.035,.03,.32],[-.012,.032,.024,.316],[.021,.028,.017,.308],[.038,.024,.005,.298]],10)
+  arc(jaw,0x421e19,t=>[d*(.195-.106*t*t),-.012-.044*t,.055+.286*t],.018,9)
+  oval(jaw,fur,d*.172,-.011,.013,.073,.09,.135,12)
+  arc(head,0x4b251f,t=>[d*(.08+.15*t),-.223+.027*t,.671-.172*t*t],.011,8)
+  for(let i=0;i<3;i++){
+   rod(head,i===1?fur:russet,[d*.319,-.098+.1*i,.16],[d*(.571-.025*i),-.214+.116*i,-.133],.128,.006,8)
+   arc(head,0xb28b6c,t=>[d*(.193+.573*t),-.13-.034*i+(.145-.121*i)*t-.064*t*t,.667-.21*t*t-.072*i],.0065,6)
+  }
+  const eye=joint(head,d*.253,.032,.352)
+  eye.rotation.y=d*.47;eye.rotation.z=d*.32
+  oval(eye,deep,0,0,0,.153,.101,.061,16)
+  oval(eye,0x200d0a,0,-.007,.025,.112,.084,.067,16)
+  oval(eye,0xf11315,-d*.018,.004,.066,.073,.054,.039,16)
+  oval(eye,0x310909,-d*.018,0,.102,.019,.041,.009)
+  oval(eye,0xffe3c0,-.035,.022,.106,.014,.012,.007,6)
+  rod(eye,fur,[-d*.163,.041,.049],[d*.201,.112,-.066],.059,.032)
+  for(let front of [true,false]){
+   let leg=joint(body,d*(front?.349:.389),front?.69:.728,front?.334:-.462);limbs.push(leg)
+   let w=front?.143:.23
+   oval(leg,front?fur:russet,0,-.146,0,w,front?.258:.356,w*1.12,12)
+   rod(leg,fur,[0,-.206,0],[d*.042,-.536,.071],w*.77,.078)
+   rod(leg,skin,[d*.042,-.501,.071],[d*.044,-.602,.143],.078,.062)
+   oval(leg,skin,d*.04,-.606,.167,.114,.058,.123)
+   for(let j=-1;j<=1;j++){
+    let x=d*.04+.064*j,z=.345-.032*Math.abs(j)
+    rod(leg,rose,[x,-.603,.173],[x+.018*j,-.636,z],.042,.027)
+    rod(leg,bone,[x+.018*j,-.636,z],[x+.025*j,-.662,z+.062],.024,.002)
+   }
+  }
+ }
+ for(let j=0;j<9;j++){
+  let t=j/8
+  rod(body,j%2?deep:fur,[0,1.276+.105*Math.sin(t*PI),.032-.727*t],[0,1.453+.106*Math.sin(t*PI)-.139*t,-.203-.74*t],.097-.034*t,.004,6)
+ }
+ let parent=body
+ for(let i=0;i<13;i++){
+  let tail=i?joint(parent,0,0,-.164):joint(body,0,.623,-.774)
+  tails.push(tail);parent=tail
+  let w=.109-.0076*i
+  rod(tail,i<2?fur:skin,[0,0,.009],[0,0,-.17],w,w-.0076)
+  if(i>1)rod(tail,rose,[0,0,-.089],[0,0,-.106],w,w-.001)
+ }
+}else 
+if (beast) {
         let hide = wyrm
           ? 0x772821
           : rat
@@ -7442,7 +7514,22 @@ outgoingLight+=ember*vec3(.91,.423,.013);outgoingLight+=magic*vec3(.72,.21,1.68)
           reach(0, A, ...l);
           reach(1, B, ...u);
         }
-        if (gobRig) {
+        if(id==='rat'&&chin){
+ let f=1-strike,prep=ease(f,0,.6)*(1-ease(f,.65,.96)),bite=strike?ease(f,.64,.99):ease(recovery,0,1)
+ let jawOpen=strike?.66*ease(f,.23,.73)*(1-ease(f,.81,.98)):0,breath=Math.sin(t*3.7)
+ pivot.position.y=1+.013*breath+.035*Math.abs(a)-.105*prep+.108*bite
+ pivot.position.z=.336*bite-.095*prep
+ b.rotation.set(.095*prep-.078*bite-(shock?.17:0),.034*Math.sin(t*2),0)
+ h.rotation.set(-.18*prep+.12*bite-.034*breath,.072*Math.sin(2.86*t),.035*Math.cos(t*2.2))
+ chin.rotation.x=.021+.008*breath+jawOpen
+ h.children.forEach(e=>{if(e.name==='earA'||e.name==='earB')e.rotation.x=-.48*prep-.17*bite+.19*Math.pow(Math.max(0,Math.sin(t*4+e.position.x)),16)})
+ legs.forEach((leg,i)=>{leg.position.y=(i%2?.728:.69)+(i%2?.042:.139)*prep;leg.rotation.x=(i===0||i===3?1:-1)*a*.5+(i%2?.43:-.57)*bite})
+ items.forEach((part,i)=>{
+ part.rotation.x=[-.51,-.32,.12,.33,.19,.12,.136,.17,.18,.13,.05,-.04,-.11][i]
+ part.rotation.y=[-.32,-.53,-.43,-.21,-.19,-.15,-.13,-.07,-.04,.02,.09,.15,.24][i]+.041*Math.sin(t*3-i*.48)
+ })
+}
+if (gobRig) {
           const [re, le, rp, lp, rk, lk] = gobRig,
             f = 1 - strike;
           const wind = ease(f, 0, 0.64) * (1 - ease(f, 0.68, 0.88)),
@@ -11384,7 +11471,7 @@ function skillHUD() {
         displayModel.outfit = kit(displayModel, fresh(selection - 1), []);
       displayModel.position.y = -0.03;
       stand.add(displayModel);
-      spin = id.startsWith("boss")
+      spin=id==='rat'?-.62: id.startsWith("boss")
         ? -0.21
         : selection === 2
           ? 0.18
