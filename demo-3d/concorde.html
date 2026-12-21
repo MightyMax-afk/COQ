@@ -2110,16 +2110,18 @@ nav button,#back{height:40px;min-width:44px}
           bladeXYZ[i + 1] = y * Math.cos(rollAngle) - z * Math.sin(rollAngle);
           bladeXYZ[i + 2] = y * Math.sin(rollAngle) + z * Math.cos(rollAngle);
         }
-      } else if(id==='rat'&&!elite){
- const russet=0x89502c,fur=0x694027,deep=0x39231f,cream=0xd7a373,skin=0xa8584b,rose=0xd17d68,bone=0xf4cd90
+      } else if(id==='rat'||id==='rat_v2'){
+ const sick=id==='rat_v2'||elite
+ const russet=sick?0x548738:0x89502c,fur=sick?0x284825:0x694027,deep=sick?0x101e17:0x39231f,cream=sick?0xabca76:0xd7a373,skin=0xa8584b,rose=0xd17d68,bone=0xf4cd90
  head.position.set(0,.91,.534)
  lathe(body,fur,0,0,0,[[.245,0,0],[.32,.393,.533,-.129],[.54,.55,.797,-.141],[.831,.57,.866,-.142],[1.08,.477,.703,-.182],[1.29,.36,.482,-.29],[1.38,.165,.216,-.32],[1.42,0,0,-.35]],24)
  oval(body,cream,0,.591,.359,.341,.30,.225,16)
  lathe(head,russet,0,0,0,[[-.278,.173,.231,.117],[-.19,.41,.368,.059],[-.02,.489,.448],[.222,.416,.388,-.023],[.348,.313,.268,-.052],[.424,.134,.141,-.051],[.441,0,0]],24)
+ if(sick)head.userData.plague=true
  const jaw=joint(head,0,-.194,.29);jaw.name='mandible'
  // Taper from the cheek hinges into the chin.
- lathe(jaw,0x975532,0,0,0,[[-.162,0,0,.232],[-.149,.084,.123,.21],[-.109,.14,.201,.154],[-.065,.179,.229,.123],[-.018,.206,.219,.096],[.022,.163,.147,.032],[.045,0,0,0]],20)
- lathe(jaw,0xcd9060,0,0,0,[[-.17,0,0,.229],[-.148,.096,.113,.238],[-.105,.126,.164,.221],[-.079,.124,.165,.216],[-.065,0,0,.216]],16)
+ lathe(jaw,sick?0x365724:0x975532,0,0,0,[[-.162,0,0,.232],[-.149,.084,.123,.21],[-.109,.14,.201,.154],[-.065,.179,.229,.123],[-.018,.206,.219,.096],[.022,.163,.147,.032],[.045,0,0,0]],20)
+ lathe(jaw,sick?0x93ae54:0xcd9060,0,0,0,[[-.17,0,0,.229],[-.148,.096,.113,.238],[-.105,.126,.164,.221],[-.079,.124,.165,.216],[-.065,0,0,.216]],16)
  oval(head,0x290f10,0,-.215,.424,.206,.048,.229,16)
  oval(jaw,0x361315,0,-.024,.168,.179,.054,.196,16)
  oval(jaw,0x993c3d,0,.004,.187,.109,.031,.134,14)
@@ -2135,7 +2137,7 @@ nav button,#back{height:40px;min-width:44px}
   oval(ear,skin,0,.157,.054,.184,.218,.077,18)
   oval(ear,0x783732,0,.137,.083,.133,.159,.056,16)
   arc(ear,rose,t=>[d*(.097*Math.sin(t*3.5)-.027),.046+.225*t,.135],.014,8)
-  oval(head,0xc28757,d*.117,-.14,.564,.151,.103,.154,14)
+  oval(head,sick?0x9ab658:0xc28757,d*.117,-.14,.564,.151,.103,.154,14)
   oval(head,deep,d*.065,-.089,.797,.029,.021,.014)
   // Curved cutting edges and a recessed lower pair.
   lathe(head,0xe2ad6c,d*.042,0,0,[[-.321,.031,.009,.679],[-.303,.038,.026,.693],[-.264,.039,.035,.703],[-.215,.04,.036,.695],[-.194,.032,.028,.667]],10)
@@ -2145,7 +2147,7 @@ nav button,#back{height:40px;min-width:44px}
   arc(head,0x4b251f,t=>[d*(.08+.15*t),-.223+.027*t,.671-.172*t*t],.011,8)
   for(let i=0;i<3;i++){
    rod(head,i===1?fur:russet,[d*.319,-.098+.1*i,.16],[d*(.571-.025*i),-.214+.116*i,-.133],.128,.006,8)
-   arc(head,0xb28b6c,t=>[d*(.193+.573*t),-.13-.034*i+(.145-.121*i)*t-.064*t*t,.667-.21*t*t-.072*i],.0065,6)
+   arc(head,sick?0xc4c78f:0xb28b6c,t=>[d*(.193+.573*t),-.13-.034*i+(.145-.121*i)*t-.064*t*t,.667-.21*t*t-.072*i],.0065,6)
   }
   const eye=joint(head,d*.253,.032,.352)
   eye.rotation.y=d*.47;eye.rotation.z=d*.32
@@ -2160,11 +2162,11 @@ nav button,#back{height:40px;min-width:44px}
    let w=front?.143:.23
    oval(leg,front?fur:russet,0,-.146,0,w,front?.258:.356,w*1.12,12)
    rod(leg,fur,[0,-.206,0],[d*.042,-.536,.071],w*.77,.078)
-   rod(leg,skin,[d*.042,-.501,.071],[d*.044,-.602,.143],.078,.062)
-   oval(leg,skin,d*.04,-.606,.167,.114,.058,.123)
+   rod(leg,sick?0x374928:skin,[d*.042,-.501,.071],[d*.044,-.602,.143],.078,.062)
+   oval(leg,sick?0x3e502c:skin,d*.04,-.606,.167,.114,.058,.123)
    for(let j=-1;j<=1;j++){
     let x=d*.04+.064*j,z=.345-.032*Math.abs(j)
-    rod(leg,rose,[x,-.603,.173],[x+.018*j,-.636,z],.042,.027)
+    rod(leg,sick?0x637d3b:rose,[x,-.603,.173],[x+.018*j,-.636,z],.042,.027)
     rod(leg,bone,[x+.018*j,-.636,z],[x+.025*j,-.662,z+.062],.024,.002)
    }
   }
@@ -2173,13 +2175,28 @@ nav button,#back{height:40px;min-width:44px}
   let t=j/8
   rod(body,j%2?deep:fur,[0,1.276+.105*Math.sin(t*PI),.032-.727*t],[0,1.453+.106*Math.sin(t*PI)-.139*t,-.203-.74*t],.097-.034*t,.004,6)
  }
+
+ if(sick){
+  // Patches of coarse fur with small clusters visible from above.
+  for(let d of [-1,1]){
+   for(let j=0;j<7;j++){
+    let z=.24-.142*j,y=1.11+.12*Math.sin(j*.55)
+    rod(body,j%2?fur:0x395c27,[d*.23,y-.07,z],[d*(.45-.063*Math.sin(j)),y+.153+.045*(j%3),z-.218],.124,.003,7)
+   }
+   for(let [x,y,z,r] of (d<0?[[.338,1.202,-.24,.089],[.417,1.097,-.36,.063],[.438,1.103,-.18,.045]]:[[.374,1.13,.026,.117],[.434,1.038,.12,.067],[.31,1.238,.132,.051],[.442,1.095,-.103,.046],[.392,1.023,-.607,.072]])){
+    oval(body,0x3a2322,d*x,y,z,r*1.22,r*1.22,r*1.22,12)
+    oval(body,0x92aa19,d*(x+.32*r),y+.34*r,z,r,r,r,12)
+    oval(body,0xd0e947,d*(x+.69*r),y+.76*r,z+.114*r,r*.55,r*.514,r*.546)
+   }
+  }
+ }
  let parent=body
  for(let i=0;i<13;i++){
   let tail=i?joint(parent,0,0,-.164):joint(body,0,.623,-.774)
   tails.push(tail);parent=tail
   let w=.109-.0076*i
-  rod(tail,i<2?fur:skin,[0,0,.009],[0,0,-.17],w,w-.0076)
-  if(i>1)rod(tail,rose,[0,0,-.089],[0,0,-.106],w,w-.001)
+  rod(tail,i<2?fur:sick?0x556632:skin,[0,0,.009],[0,0,-.17],w,w-.0076)
+  if(i>1)rod(tail,sick?0x95af4b:rose,[0,0,-.089],[0,0,-.106],w,w-.001)
  }
 }else 
 if (beast) {
@@ -7514,7 +7531,7 @@ outgoingLight+=ember*vec3(.91,.423,.013);outgoingLight+=magic*vec3(.72,.21,1.68)
           reach(0, A, ...l);
           reach(1, B, ...u);
         }
-        if(id==='rat'&&chin){
+        if((id==='rat'||id==='rat_v2')&&chin){
  let f=1-strike,prep=ease(f,0,.6)*(1-ease(f,.65,.96)),bite=strike?ease(f,.64,.99):ease(recovery,0,1)
  let jawOpen=strike?.66*ease(f,.23,.73)*(1-ease(f,.81,.98)):0,breath=Math.sin(t*3.7)
  pivot.position.y=1+.013*breath+.035*Math.abs(a)-.105*prep+.108*bite
@@ -7523,6 +7540,12 @@ outgoingLight+=ember*vec3(.91,.423,.013);outgoingLight+=magic*vec3(.72,.21,1.68)
  h.rotation.set(-.18*prep+.12*bite-.034*breath,.072*Math.sin(2.86*t),.035*Math.cos(t*2.2))
  chin.rotation.x=.021+.008*breath+jawOpen
  h.children.forEach(e=>{if(e.name==='earA'||e.name==='earB')e.rotation.x=-.48*prep-.17*bite+.19*Math.pow(Math.max(0,Math.sin(t*4+e.position.x)),16)})
+ if(h.userData.plague){
+  let shiver=(1-run)*(1-prep)*(1-bite)*Math.pow(Math.max(0,Math.cos(t*2.15)),14)*Math.sin(31*t)
+  h.rotation.z+=.115*shiver
+  chin.rotation.x+=.082*Math.abs(shiver)
+  b.rotation.x+=.041*shiver
+ }
  legs.forEach((leg,i)=>{leg.position.y=(i%2?.728:.69)+(i%2?.042:.139)*prep;leg.rotation.x=(i===0||i===3?1:-1)*a*.5+(i%2?.43:-.57)*bite})
  items.forEach((part,i)=>{
  part.rotation.x=[-.51,-.32,.12,.33,.19,.12,.136,.17,.18,.13,.05,-.04,-.11][i]
@@ -11432,7 +11455,7 @@ function skillHUD() {
       ...classes.map((row) => ["player", row[0]]),
       ["goblin", "Gobelin|Goblin"],
       ["goblin_v2", "Gobelin brutal|Goblin Brute"],
-      ["rat", "Rat|Rat"],
+      ["rat", "Rat|Rat"],['rat_v2','Rat pestiféré|Plague Rat'],
     ];
     let displayModel,
       selection = 0,
@@ -11471,7 +11494,7 @@ function skillHUD() {
         displayModel.outfit = kit(displayModel, fresh(selection - 1), []);
       displayModel.position.y = -0.03;
       stand.add(displayModel);
-      spin=id==='rat'?-.62: id.startsWith("boss")
+      spin=(id==='rat'||id==='rat_v2')?-.62: id.startsWith("boss")
         ? -0.21
         : selection === 2
           ? 0.18
