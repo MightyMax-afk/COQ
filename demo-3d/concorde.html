@@ -2934,10 +2934,12 @@ if (beast) {
           }
         }
         body.scale.setScalar(brute ? 1.039 : 0.973);
-      }else if(id==='archer'&&!elite){
-const brute=false,tau=2*PI,skin=brute?0x9f2e23:0x406932,shade=brute?0x6c211e:0x30471e,
- light=brute?0xc9472c:0x719147,inner=brute?0x66181a:0x62432c,lip=brute?0xb63e24:0x718038,
- leather=0x422214,wood=0x734126,trim=0xc09045,bone=0xeac580,rag=brute?0x341522:0x442a1b,ironBand=0x414048
+      }else if(id==='archer'||id==='archer_v2'){
+const sniper=elite||id==='archer_v2'
+head.userData.sniper=sniper
+const brute=false,tau=2*PI,skin=brute?0x9f2e23:sniper?0x75849a:0x406932,shade=brute?0x6c211e:sniper?0x344051:0x30471e,
+ light=brute?0xc9472c:sniper?0xb9c8d9:0x719147,inner=brute?0x66181a:sniper?0x694854:0x62432c,lip=brute?0xb63e24:sniper?0x67748b:0x718038,
+ leather=sniper?0x25191b:0x422214,wood=sniper?0x563525:0x734126,trim=sniper?0xd0a362:0xc09045,bone=0xeac580,rag=brute?0x341522:sniper?0x22212d:0x442a1b,ironBand=0x414048
 const pipe=(g,c,f,r,n=12)=>arc(g,c,f,r,n)
 function hoop(g,x,y,z,r){pipe(g,trim,t=>[x+r*Math.sin(t*tau),y+r*Math.cos(t*tau),z],.014,16)}
 head.position.set(0,1.633,.194)
@@ -3000,7 +3002,7 @@ for(let s of [-1,1]){
 }
 // Low stitched leather cap, breast harness and back quiver
 lathe(head,leather,0,0,0,[[.188,.443,.415],[.274,.421,.406],[.4,.331,.294,-.044],[.489,.14,.175,-.08,-.034],[.505,0,0,-.085,-.04]],28)
-lathe(head,0x82472b,0,0,0,[[.189,.447,.423],[.25,.44,.421]],28)
+lathe(head,sniper?0x70232b:0x82472b,0,0,0,[[.189,.447,.423],[.25,.44,.421]],28)
 for(let j=-6;j<=6;j++){
  const band=a=>[.45*Math.sin(a),.222,.425*Math.cos(a)]
  rod(head,trim,band(j*.191-.03),band(j*.191+.03),.009)}
@@ -3008,6 +3010,30 @@ for(let d of [-1,1])pipe(head,wood,t=>[d*(.237*(1-t)),.243+.264*Math.sin(t*PI/2)
 lathe(body,leather,0,0,0,[[.91,.36,.338,.063],[1.09,.337,.371,.031],[1.27,.416,.351,-.025],[1.415,.42,.348,-.062],[1.51,.268,.257,-.067]],18)
 for(let j=0;j<3;j++)lathe(body,wood,0,0,0,[[.94+.084*j,.366,.36,.059],[1.016+.084*j,.361,.37,.038]],20)
 pipe(body,0x321812,t=>[-.355+.671*t,1.445-.52*t,.163+.241*Math.sin(PI*t)],.066)
+if(sniper){
+ // The elite keeps the cap, yellow eyes and steel-grey complexion from ARCHER_ELITE.
+ const garnet=0x862534,oxblood=0x4b1423,steel=0x71869f
+ for(let d of [-1,1]){
+  pipe(head,ironBand,t=>[d*(.405-.368*t),.261+.112*t,.119+.203*Math.sin(1.45*t)],.028)
+  for(let j=0;j<3;j++)oval(head,trim,d*(.342-j*.066),.28+.022*j,.238+.05*j,.017,.017,.015,8)
+ }
+ for(let j=0;j<2;j++)rod(head,trim,[0,.191+.109*j,.439-.031*j],[0,.3+.109*j,.408-.063*j],j?.083:.008,j?.008:.083,4)
+ oval(head,garnet,0,.298,.439,.038,.057,.019)
+ // Two swept red fletchings tucked in the right side of the cap.
+ for(let j=0;j<2;j++){
+  let spine=t=>[-.334-(.21+.14*j)*t,.235+(.554-.184*j)*t-.076*t*t,.053-.411*t]
+  for(let side of [-1,1])clothPanel(head,j?oxblood:garnet,4,22,(u,t)=>{
+   const p=spine(t),w=side*u*.085*Math.sin(PI*t)*(.9+.1*Math.sin(88*t))
+   return [p[0]+w,p[1]+.45*w+.053*u*Math.sin(t*PI),p[2]-.48*w]})
+  pipe(head,trim,spine,.008)
+ }
+ for(let j=0;j<3;j++)pipe(body,j===1?garnet:oxblood,t=>[.391*Math.sin(t*tau),1.334+.066*j-.065*Math.cos(t*tau+.56*j),.384*Math.cos(t*tau)-.023],.063,22)
+ for(let d of [-1,1])for(let k=0;k<3;k++){
+  const x=d*(.395+.034*k)
+  oval(body,k===2?steel:ironBand,x,1.417-.06*k,-.055,.145,.076,.217,14)
+  oval(body,trim,x,1.425-.06*k,.159,.021,.021,.021)
+ }
+}
 const q=joint(body,0,1.236,-.449);q.rotation.z=.48
 rod(q,wood,[0,-.423,0],[0,.53,0],.114,.172,14)
 for(let y of [-.38,.28,.48])rod(q,leather,[0,y,0],[0,y+.053,0],.18-.057*(.48-y))
@@ -3038,9 +3064,14 @@ const bow=part('shortbow'),shaft=part('shaft')
 rod(bow,leather,[0,-.181,0],[0,.181,0],.05)
 for(let d of [-1,1]){
  const end=t=>[0,d*(.136+.753*t),-.324*t*t+.044*Math.sin(PI*t)-.056*Math.sin(2*PI*t)]
- for(let j=0;j<16;j++)rod(bow,wood,end(j/16),end((j+1)/16),.057-.002*j,.055-.002*j)
- pipe(bow,0xce8543,t=>{let p=end(t);p[2]+=.052-.032*t;return p},.013,16)
+ for(let j=0;j<16;j++)rod(bow,sniper?0x261a19:wood,end(j/16),end((j+1)/16),.057-.002*j,.055-.002*j)
+ pipe(bow,sniper?0xe2b26b:0xce8543,t=>{let p=end(t);p[2]+=.052-.032*t;return p},.013,16)
  for(let t of [.04,.12,.81,.927])rod(bow,trim,end(t),end(t+.045),.062-.028*t)
+ if(sniper){
+  for(let t of [.22,.29,.66,.72])rod(bow,ironBand,end(t),end(t+.053),.065-.029*t)
+  for(let s of [-1,1])pipe(bow,trim,t=>{let p=end(.273+.44*t);p[0]=s*.043*Math.sin(t*PI);p[2]+=.056+.05*Math.sin(t*PI);return p},.01,9)
+  rod(bow,0x8795ac,end(.779),[0,d*.926,-.145],.04,.001,5)
+ }
  rod(bow,bone,end(.979),[0,d*.955,-.306],.036,.005)
 }
 rod(shaft,0xcd934e,[0,0,0],[0,0,1.057],.018)
@@ -6968,7 +6999,7 @@ body.scale.setScalar(.973)
       });
       material.userData.tint = { value: new T.Color(0) };
       material.onBeforeCompile = (shader) => {
-        shader.uniforms.cloakColor = material.userData.tint;
+        shader.uniforms.sniperSkin={value:o.getObjectByName('j2')?.userData.sniper?1:0};shader.uniforms.cloakColor = material.userData.tint;
         shader.uniforms.greenskin = {
           value: id === "goblin" || id === "goblin_v2" ? 1 : 0,
         };
@@ -6980,7 +7011,7 @@ body.scale.setScalar(.973)
         shader.uniforms.isWanderer = { value: id === "player0" ? 1 : 0 };
         shader.uniforms.eyePulse = material.userData.eyePulse = { value: 1 };
         shader.fragmentShader =
-          "uniform vec3 cloakColor; uniform float greenskin;uniform float king;uniform float isKnight;uniform float isArc;uniform float isScout;uniform float isRogue;uniform float isWanderer; uniform float eyePulse;\n" +
+          "uniform vec3 cloakColor; uniform float sniperSkin;uniform float greenskin;uniform float king;uniform float isKnight;uniform float isArc;uniform float isScout;uniform float isRogue;uniform float isWanderer; uniform float eyePulse;\n" +
           shader.fragmentShader;
         shader.vertexShader =
           "attribute float cavity; varying float vCavity;\n" +
@@ -6999,6 +7030,8 @@ vec3 dye=vColor.rgb;
 float steel=step(dye.r*1.015,dye.b)*step(.022,dye.b);
 float gold=step(.26,dye.r)*step(.092,dye.g)*step(dye.b*1.88,dye.g)*step(dye.r,.79);
 float metal=max(steel,gold);if(isArc>.5)metal=gold;if(isKnight>.5)metal=max(gold,steel*step(dye.b,dye.r*2.72));if(isScout>.5)metal=gold*step(.385,dye.r)*step(1.24*dye.g,dye.r)*step(dye.b,.099);
+float slate=sniperSkin*(1.-step(.006,min(min(distance(dye,vec3(.178,.231,.323)),distance(dye,vec3(.034,.051,.082))),min(distance(dye,vec3(.485,.578,.694)),distance(dye,vec3(.136,.175,.258))))));
+if(slate>.5)metal=0.;
 if(isWanderer>.5)metal=gold*step(.53,dye.r);
 float cloth=isWanderer>.5?0.:(1.-metal)*step(4.5*dye.g,dye.r)*step(.018,dye.r);
 float leather=(1.-metal)*(1.-cloth)*step(.115,dye.r);
@@ -7033,6 +7066,7 @@ if(king>.5){
 if(isArc>.5&&metal<.5)diffuseColor.rgb=dye*(.64+.94*h)*occ;
 float magic=isArc*step(.97,dye.b)*step(.49,dye.r)*step(dye.g,.35);
 if(greenskin>.5&&metal<.5)diffuseColor.rgb=dye*(.67+.95*h)*occ;
+if(slate>.5)diffuseColor.rgb=dye*(.43+.62*h)*occ;
 float ember=greenskin*step(.98,dye.r)*step(.45,dye.g)*step(dye.b,.075);
 float venom=isRogue*step(.66,dye.g)*step(dye.r,.4)*step(dye.b,.18);
 float fire=step(.96,dye.r)*step(dye.g,.19)*step(dye.b,.025);
@@ -7120,7 +7154,7 @@ outgoingLight+=ember*vec3(.91,.423,.013);outgoingLight+=magic*vec3(.72,.21,1.68)
       const chin = o.getObjectByName("mandible"),
         brows = o.getObjectByName("brow"),
         knees = ["leftKnee", "rightKnee"].map((n) => o.getObjectByName(n));
-      const arch=id==='archer'&&!elite?Object.fromEntries(['shortbow','shaft','gobKneeL','gobKneeR',...[-1,1].flatMap(d=>['string','upper','lower','hand'].map(k=>k+d))].map(k=>[k,o.getObjectByName(k)])):null
+      const arch=(id==='archer'||id==='archer_v2')?Object.fromEntries(['shortbow','shaft','gobKneeL','gobKneeR',...[-1,1].flatMap(d=>['string','upper','lower','hand'].map(k=>k+d))].map(k=>[k,o.getObjectByName(k)])):null
 const ease = T.MathUtils.smoothstep;
       o.pose = (
         t,
@@ -7729,6 +7763,12 @@ if (gobRig) {
  h.position.z=.194-.068*aim
  h.rotation.set(-.051+.072*aim,-b.rotation.y-.084,-.064-.08*aim)
  chin.rotation.x=.05+.086*aim
+ if(h.userData.sniper){
+  h.rotation.z-=.105*aim
+  h.rotation.x+=.052*aim
+  pivot.position.y-=.033*aim
+  chin.rotation.x=.065-.036*aim
+ }
  items[0].rotation.set(.05,.049*a,.04*a)
  legs.forEach((l,i)=>{let step=(i?1:-1)*a;l.rotation.x=.49*step+(i?-.11:.11)*aim;arch[i?'gobKneeL':'gobKneeR'].rotation.x=.62*Math.max(0,step)})
  const local=v=>v.applyAxisAngle(Y,-b.rotation.y)
@@ -11612,7 +11652,7 @@ function skillHUD() {
       ...classes.map((row) => ["player", row[0]]),
       ["goblin", "Gobelin|Goblin"],
       ["goblin_v2", "Gobelin brutal|Goblin Brute"],
-      ["rat", "Rat|Rat"],['rat_v2','Rat pestiféré|Plague Rat'],['archer','Archer gobelin|Goblin Archer'],
+      ["rat", "Rat|Rat"],['rat_v2','Rat pestiféré|Plague Rat'],['archer','Archer gobelin|Goblin Archer'],['archer_v2','Tireur gobelin|Goblin Sniper'],
     ];
     let displayModel,
       selection = 0,
@@ -11651,7 +11691,7 @@ function skillHUD() {
         displayModel.outfit = kit(displayModel, fresh(selection - 1), []);
       displayModel.position.y = -0.03;
       stand.add(displayModel);
-      spin=id==='archer'?1.01:(id==='rat'||id==='rat_v2')?-.62: id.startsWith("boss")
+      spin=id==='archer_v2'?.48:id==='archer'?1.01:(id==='rat'||id==='rat_v2')?-.62: id.startsWith("boss")
         ? -0.21
         : selection === 2
           ? 0.18
