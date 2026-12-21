@@ -2934,7 +2934,121 @@ if (beast) {
           }
         }
         body.scale.setScalar(brute ? 1.039 : 0.973);
-      } else if (id === "player1") {
+      }else if(id==='archer'&&!elite){
+const brute=false,tau=2*PI,skin=brute?0x9f2e23:0x406932,shade=brute?0x6c211e:0x30471e,
+ light=brute?0xc9472c:0x719147,inner=brute?0x66181a:0x62432c,lip=brute?0xb63e24:0x718038,
+ leather=0x422214,wood=0x734126,trim=0xc09045,bone=0xeac580,rag=brute?0x341522:0x442a1b,ironBand=0x414048
+const pipe=(g,c,f,r,n=12)=>arc(g,c,f,r,n)
+function hoop(g,x,y,z,r){pipe(g,trim,t=>[x+r*Math.sin(t*tau),y+r*Math.cos(t*tau),z],.014,16)}
+head.position.set(0,1.633,.194)
+lathe(body,skin,0,0,0,[[.627,.255,.227],[.798,.362,.288,.037],[.986,.34,.324,.054],[1.192,.297,.293],[1.351,.42,.353,-.062],[1.55,.327,.294,-.125],[1.69,.176,.147,-.113]],22)
+oval(body,light,0,1.106,.233,.255,.314,.148,16)
+lathe(head,skin,0,0,0,[[-.317,.175,.124,.161],[-.21,.32,.279,.079],[-.073,.411,.351,.044],[.141,.442,.397],[.288,.385,.33,-.018],[.398,.249,.249,-.036],[.445,.103,.125,-.021],[.457,0,0]],28)
+const jaw=joint(head,0,-.189,.178);jaw.name='mandible'
+oval(jaw,shade,0,-.072,.109,.279,.139,.164,18)
+oval(jaw,lip,0,-.069,.182,.227,.097,.119,18)
+oval(head,0x200f0e,0,-.22,.331,.248,.065,.111,18)
+oval(head,skin,0,-.143,.311,.264,.106,.143,18)
+for(let s of [-1,1]){
+ // Wide swept ears with a folded ridge, warm interior and a split tip.
+ function ear(u,v){
+ let notch=s<0?.047*Math.exp(-((u-.66)**2)*601):0
+ let y=.019+.359*u*u+(.179+.048*Math.sin(PI*u))*(1-u**1.5)*(v*2-1)
+ return [s*(.306+.638*u),y+notch*(1-v),-.039-.205*u+.099*Math.sin(PI*u)-.082*Math.sin(v*PI)*(1-u)]}
+ clothPanel(head,inner,22,8,ear)
+ clothPanel(head,shade,18,5,(u,v)=>{let p=ear(u,v);p[2]-=.138*Math.sin(PI*v)*(1-u);return p})
+ for(let j=0;j<2;j++){
+ for(let i=0;i<16;i++)rod(head,j?light:skin,ear(i/16,j),ear((i+1)/16,j),.041*(1-i/16)+.003,.041*(1-(i+1)/16)+.003,7)}
+ pipe(head,skin,t=>ear(.06+.466*t,.434+.265*t),.018)
+ if(s>0||brute)hoop(head,s*.55,-.129,.006,.084)
+ if(brute)hoop(head,s*.68,-.047,-.052,.059)
+ oval(head,shade,s*.195,.034,.331,.154,.095,.064,16)
+ let eyeF=(u,v)=>[s*(.074+.222*u),.013+.084*u+.05*Math.sin(PI*u)*Math.cos(v*PI),.426-.1*u*u+.007*Math.sin(PI*u)]
+ clothPanel(head,0xffc02a,12,5,eyeF)
+ oval(head,0x2b1705,s*.162,.048,.429,.013,.034,.007)
+ pipe(head,shade,t=>[s*(.041+.322*t),.059+.147*t-.016*t*t,.415-.176*t*t],.055)
+ pipe(head,light,t=>[s*(.062+.247*t),.119+.114*t,.422-.124*t*t],.022)
+ pipe(head,light,t=>[s*(.168+.193*t),-.069+.08*t,.387-.155*t*t],.026)
+ pipe(head,shade,t=>[s*(.076+.185*t),-.126-.091*t+.063*t*t,.451-.112*t*t],.014)
+ pipe(head,0x271412,t=>[s*.268*t,-.198+.036*t*t+.019*t*s,.456-.106*t*t],.016)
+ rod(head,bone,[s*.151,-.179,.434],[s*.138,-.276+.018*s,.466],.031,.002,8)
+ rod(jaw,bone,[s*.20,-.054,.221],[s*.216,.016,.234],.021,.001,7)}
+lathe(head,light,0,0,.332,[[-.162,.027,.046,.254],[-.126,.078,.104,.207],[-.067,.101,.112,.155],[.027,.073,.112,.079],[.149,.054,.055,.03]],14)
+for(let s of [-1,1])oval(head,shade,s*.067,-.113,.535,.031,.015,.037)
+if(brute)for(let j=0;j<2;j++)pipe(head,0xe58c54,t=>[.214+.103*t+.052*j,.304-.221*t,.317-.069*j-.064*(1-t)**2-.028*t],.012)
+const skirt=joint(body,0,.863,0);tails.push(skirt)
+for(let i=0;i<11;i++){
+ let piece=(u,v)=>{let a=(i+u-.5)*tau/11,w=.371+.109*v+.024*Math.sin(PI*u)
+ return [w*Math.sin(a),-v*(.248+.071*Math.sin(i*5)+.086*Math.sin(PI*u)),w*.828*Math.cos(a)+.018]}
+ clothPanel(skirt,i%2?leather:rag,6,5,piece)
+ pipe(skirt,wood,t=>piece(.086,t),.009,5)}
+lathe(body,leather,0,.876,.022,[[-.071,.404,.368],[.065,.397,.373]],24)
+for(let y of [.813,.925])lathe(body,wood,0,y,.022,[[0,.406,.374],[.014,.406,.374]],22)
+oval(body,trim,0,.881,.41,.093,.067,.023)
+oval(body,leather,0,.881,.428,.059,.043,.011)
+lathe(body,wood,.337,.806,.246,[[-.132,.077,.071],[-.098,.136,.089],[.068,.117,.087],[.101,.084,.055]],14)
+oval(body,trim,.344,.826,.33,.023,.023,.015)
+for(let s of [-1,1]){
+ let l=joint(body,s*.209,.731,0);limbs.push(l)
+ let shin=joint(l,s*.147,-.302,.153);shin.name=s<0?'gobKneeR':'gobKneeL'
+ rod(l,skin,[0,0,0],[s*.147,-.302,.153],.184,.112)
+ oval(shin,shade,0,0,0,.123,.134,.122)
+ rod(shin,skin,[0,0,0],[-s*.041,-.334,-.159],.117,.081)
+ for(let i=0;i<3;i++)rod(shin,i===1?wood:leather,[0,-.174-i*.043,-.084],[-s*.029,-.221-i*.043,-.108],.112-i*.006)
+ oval(shin,leather,-s*.041,-.322,-.04,.139,.101,.217,14)
+ oval(shin,wood,-s*.041,-.34,.089,.137,.076,.15,14)
+}
+// Low stitched leather cap, breast harness and back quiver
+lathe(head,leather,0,0,0,[[.188,.443,.415],[.274,.421,.406],[.4,.331,.294,-.044],[.489,.14,.175,-.08,-.034],[.505,0,0,-.085,-.04]],28)
+lathe(head,0x82472b,0,0,0,[[.189,.447,.423],[.25,.44,.421]],28)
+for(let j=-6;j<=6;j++){
+ const band=a=>[.45*Math.sin(a),.222,.425*Math.cos(a)]
+ rod(head,trim,band(j*.191-.03),band(j*.191+.03),.009)}
+for(let d of [-1,1])pipe(head,wood,t=>[d*(.237*(1-t)),.243+.264*Math.sin(t*PI/2),.35-.436*t*t],.014)
+lathe(body,leather,0,0,0,[[.91,.36,.338,.063],[1.09,.337,.371,.031],[1.27,.416,.351,-.025],[1.415,.42,.348,-.062],[1.51,.268,.257,-.067]],18)
+for(let j=0;j<3;j++)lathe(body,wood,0,0,0,[[.94+.084*j,.366,.36,.059],[1.016+.084*j,.361,.37,.038]],20)
+pipe(body,0x321812,t=>[-.355+.671*t,1.445-.52*t,.163+.241*Math.sin(PI*t)],.066)
+const q=joint(body,0,1.236,-.449);q.rotation.z=.48
+rod(q,wood,[0,-.423,0],[0,.53,0],.114,.172,14)
+for(let y of [-.38,.28,.48])rod(q,leather,[0,y,0],[0,y+.053,0],.18-.057*(.48-y))
+for(let j=-2;j<=2;j++){
+ const u=j*.061,w=.899+.073*Math.sin(j*4)
+ rod(q,0xb2804c,[u,.49,0],[u*1.73,w,0],.018)
+ rod(q,0xad3924,[u*1.52,w-.143,0],[u*1.73,w,0],.025,.047,5)
+}
+function part(name){let p=joint(body);p.name=name;return p}
+for(let d of [-1,1]){
+ let up=part('upper'+d),low=part('lower'+d),hand=part('hand'+d)
+ oval(up,skin,0,0,0,.152,.155,.155)
+ rod(up,skin,[0,0,0],[0,1,0],.127,.092)
+ oval(low,shade,0,0,0,.096,.18,.096)
+ rod(low,skin,[0,0,0],[0,1,0],.104,.068)
+ rod(low,leather,[0,.273,0],[0,.884,0],.117,.085,12)
+ for(let y of [.29,.78])rod(low,trim,[0,y,0],[0,y+.061,0],.135-.049*y)
+ oval(hand,shade,0,0,-.047,.087,.105,.08)
+ for(let j=-1;j<=1;j++){
+ let y=j*.054
+ rod(hand,skin,[d*.063,y,-.064],[d*.071,y,.043],.037,.032)
+ rod(hand,light,[d*.071,y,.043],[-d*.023,y,.058],.036,.024)}
+ rod(hand,skin,[-d*.072,.079,-.067],[-d*.058,.036,.041],.041,.028)
+ let wire=part('string'+d)
+ rod(wire,0xe5c598,[0,0,0],[0,1,0],.008,.008,5)
+}
+const bow=part('shortbow'),shaft=part('shaft')
+rod(bow,leather,[0,-.181,0],[0,.181,0],.05)
+for(let d of [-1,1]){
+ const end=t=>[0,d*(.136+.753*t),-.324*t*t+.044*Math.sin(PI*t)-.056*Math.sin(2*PI*t)]
+ for(let j=0;j<16;j++)rod(bow,wood,end(j/16),end((j+1)/16),.057-.002*j,.055-.002*j)
+ pipe(bow,0xce8543,t=>{let p=end(t);p[2]+=.052-.032*t;return p},.013,16)
+ for(let t of [.04,.12,.81,.927])rod(bow,trim,end(t),end(t+.045),.062-.028*t)
+ rod(bow,bone,end(.979),[0,d*.955,-.306],.036,.005)
+}
+rod(shaft,0xcd934e,[0,0,0],[0,0,1.057],.018)
+rod(shaft,ironBand,[0,0,1.04],[0,0,1.093],.033)
+rod(shaft,0xb9d5e0,[0,0,1.084],[0,0,1.207],.061,.001,5)
+for(let d of [-1,1])tri(shaft,0xbb4127,[0,0,.052],[0,d*.067,.034],[0,0,.24])
+body.scale.setScalar(.973)
+} else if (id === "player1") {
         // Act I Knight. Keep the existing rig, sword grip and shield boss locations.
         const tau = PI * 2,
           plate = 0x59687d,
@@ -7006,7 +7120,8 @@ outgoingLight+=ember*vec3(.91,.423,.013);outgoingLight+=magic*vec3(.72,.21,1.68)
       const chin = o.getObjectByName("mandible"),
         brows = o.getObjectByName("brow"),
         knees = ["leftKnee", "rightKnee"].map((n) => o.getObjectByName(n));
-      const ease = T.MathUtils.smoothstep;
+      const arch=id==='archer'&&!elite?Object.fromEntries(['shortbow','shaft','gobKneeL','gobKneeR',...[-1,1].flatMap(d=>['string','upper','lower','hand'].map(k=>k+d))].map(k=>[k,o.getObjectByName(k)])):null
+const ease = T.MathUtils.smoothstep;
       o.pose = (
         t,
         run = 0,
@@ -7606,7 +7721,49 @@ if (gobRig) {
           });
           items[0].rotation.set(0.065 + 0.072 * run, 0.031 * a, 0.051 * a);
         }
-        if (hem && o.vocation === 0) {
+        if(arch){
+ const V=T.Vector3,Y=new V(0,1,0),f=1-strike,aim=strike?ease(f,0,.76):ease(recovery,.09,.92),draw=strike?ease(f,.16,.92):0
+ const relax=1-aim,breath=.016*Math.sin(t*3.6),after=recovery?1-recovery:1
+ b.rotation.set(shock?-.23:0,-.34-.77*aim,0)
+ pivot.position.y=1+breath+.046*Math.abs(a)
+ h.position.z=.194-.068*aim
+ h.rotation.set(-.051+.072*aim,-b.rotation.y-.084,-.064-.08*aim)
+ chin.rotation.x=.05+.086*aim
+ items[0].rotation.set(.05,.049*a,.04*a)
+ legs.forEach((l,i)=>{let step=(i?1:-1)*a;l.rotation.x=.49*step+(i?-.11:.11)*aim;arch[i?'gobKneeL':'gobKneeR'].rotation.x=.62*Math.max(0,step)})
+ const local=v=>v.applyAxisAngle(Y,-b.rotation.y)
+ let grip=local(new V(.143-.628*aim,.947+.375*aim+.036*a,.861+.242*aim))
+ let rot=new T.Quaternion().setFromEuler(new T.Euler(.23*relax,.69*relax-.01*aim-b.rotation.y,-.59*relax-.237*aim,'YXZ'))
+ let place=(x,y,z)=>new V(x,y,z).applyQuaternion(rot).add(grip)
+ let bow=arch.shortbow,arrow=arch.shaft
+ bow.position.copy(grip);bow.quaternion.copy(rot)
+ const reach=.35+.429*draw,notch=place(-.067,.133,-reach)
+ const release=1-ease(after,.15,.91),right=place(-.067,.133,-reach-.476*release)
+ right.x-=.102*release
+ arrow.position.copy(notch)
+ arrow.quaternion.copy(rot)
+ arrow.scale.setScalar(recovery?Math.max(.0001,ease(after,.73,.99)):1)
+ if(strong&&recovery&&after<.42){
+  arrow.position.copy(place(-.067,.133,-.779+after*7.1))
+  arrow.scale.setScalar(1-ease(after,.25,.42)+.0001)
+ }
+ function span(obj,p,q){
+  const dir=q.clone().sub(p)
+  obj.position.copy(p);obj.scale.y=dir.length()
+  obj.quaternion.setFromUnitVectors(Y,dir.normalize())
+ }
+ for(let d of [-1,1]){
+  span(arch['string'+d],place(0,d*.889,-.324),notch)
+  let hand=arch['hand'+d],target=d>0?grip:right,shoulder=new V(d*.364,1.32,d<0?.082:0)
+  let dir=target.clone().sub(shoulder),len=dir.length();dir.normalize()
+  let pole=d>0?local(new V(1,-.96,-.53)):new V(-1,.16+.76*aim,1.13)
+  pole.addScaledVector(dir,-pole.dot(dir)).normalize()
+  let elbow=shoulder.clone().lerp(target,.49).addScaledVector(pole,Math.sqrt(Math.max(.003,.478**2-len**2/4)))
+  span(arch['upper'+d],shoulder,elbow);span(arch['lower'+d],elbow,target)
+  hand.position.copy(target);hand.quaternion.copy(rot)
+ }
+}
+if (hem && o.vocation === 0) {
           hem.rotation.x = 0.04 * Math.sin(t * 3) - 0.14 * run;
           hem.rotation.z = 0.104 * a;
         } else if (hem) {
@@ -11455,7 +11612,7 @@ function skillHUD() {
       ...classes.map((row) => ["player", row[0]]),
       ["goblin", "Gobelin|Goblin"],
       ["goblin_v2", "Gobelin brutal|Goblin Brute"],
-      ["rat", "Rat|Rat"],['rat_v2','Rat pestiféré|Plague Rat'],
+      ["rat", "Rat|Rat"],['rat_v2','Rat pestiféré|Plague Rat'],['archer','Archer gobelin|Goblin Archer'],
     ];
     let displayModel,
       selection = 0,
@@ -11494,7 +11651,7 @@ function skillHUD() {
         displayModel.outfit = kit(displayModel, fresh(selection - 1), []);
       displayModel.position.y = -0.03;
       stand.add(displayModel);
-      spin=(id==='rat'||id==='rat_v2')?-.62: id.startsWith("boss")
+      spin=id==='archer'?1.01:(id==='rat'||id==='rat_v2')?-.62: id.startsWith("boss")
         ? -0.21
         : selection === 2
           ? 0.18
