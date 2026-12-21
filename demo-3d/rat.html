@@ -2114,12 +2114,16 @@ nav button,#back{height:40px;min-width:44px}
  const russet=0x89502c,fur=0x694027,deep=0x39231f,cream=0xd7a373,skin=0xa8584b,rose=0xd17d68,bone=0xf4cd90
  head.position.set(0,.91,.534)
  lathe(body,fur,0,0,0,[[.245,0,0],[.32,.393,.533,-.129],[.54,.55,.797,-.141],[.831,.57,.866,-.142],[1.08,.477,.703,-.182],[1.29,.36,.482,-.29],[1.38,.165,.216,-.32],[1.42,0,0,-.35]],24)
- oval(body,cream,0,.609,.401,.384,.331,.258,16)
+ oval(body,cream,0,.591,.359,.341,.30,.225,16)
  lathe(head,russet,0,0,0,[[-.278,.173,.231,.117],[-.19,.41,.368,.059],[-.02,.489,.448],[.222,.416,.388,-.023],[.348,.313,.268,-.052],[.424,.134,.141,-.051],[.441,0,0]],24)
- const jaw=joint(head,0,-.191,.264);jaw.name='mandible'
- oval(jaw,deep,0,-.047,.177,.23,.088,.262)
- oval(jaw,cream,0,-.096,.193,.183,.065,.246)
- oval(jaw,skin,0,-.012,.261,.129,.044,.165)
+ const jaw=joint(head,0,-.194,.29);jaw.name='mandible'
+ // Taper from the cheek hinges into the chin.
+ lathe(jaw,0x975532,0,0,0,[[-.162,0,0,.232],[-.149,.084,.123,.21],[-.109,.14,.201,.154],[-.065,.179,.229,.123],[-.018,.206,.219,.096],[.022,.163,.147,.032],[.045,0,0,0]],20)
+ lathe(jaw,0xcd9060,0,0,0,[[-.17,0,0,.229],[-.148,.096,.113,.238],[-.105,.126,.164,.221],[-.079,.124,.165,.216],[-.065,0,0,.216]],16)
+ oval(head,0x290f10,0,-.215,.424,.206,.048,.229,16)
+ oval(jaw,0x361315,0,-.024,.168,.179,.054,.196,16)
+ oval(jaw,0x993c3d,0,.004,.187,.109,.031,.134,14)
+ oval(jaw,0x6b2828,0,-.033,.311,.113,.049,.048,14)
  lathe(head,russet,0,0,0,[[-.218,.19,.205,.458],[-.131,.27,.297,.416],[-.025,.218,.261,.401],[.15,.134,.161,.254],[.195,0,0,.278]],18)
  oval(head,0x612c30,0,-.084,.732,.134,.086,.077,16)
  oval(head,rose,0,-.048,.767,.095,.045,.036)
@@ -2131,9 +2135,14 @@ nav button,#back{height:40px;min-width:44px}
   oval(ear,skin,0,.157,.054,.184,.218,.077,18)
   oval(ear,0x783732,0,.137,.083,.133,.159,.056,16)
   arc(ear,rose,t=>[d*(.097*Math.sin(t*3.5)-.027),.046+.225*t,.135],.014,8)
-  oval(head,cream,d*.121,-.148,.564,.166,.115,.163,14)
+  oval(head,0xc28757,d*.117,-.14,.564,.151,.103,.154,14)
   oval(head,deep,d*.065,-.089,.797,.029,.021,.014)
-  rod(head,bone,[d*.053,-.2,.675],[d*.046,-.344,.636],.057,.041,8)
+  // Curved cutting edges and a recessed lower pair.
+  lathe(head,0xe2ad6c,d*.042,0,0,[[-.321,.031,.009,.679],[-.303,.038,.026,.693],[-.264,.039,.035,.703],[-.215,.04,.036,.695],[-.194,.032,.028,.667]],10)
+  lathe(jaw,bone,d*.035,0,0,[[-.057,.035,.03,.32],[-.012,.032,.024,.316],[.021,.028,.017,.308],[.038,.024,.005,.298]],10)
+  arc(jaw,0x421e19,t=>[d*(.195-.106*t*t),-.012-.044*t,.055+.286*t],.018,9)
+  oval(jaw,fur,d*.172,-.011,.013,.073,.09,.135,12)
+  arc(head,0x4b251f,t=>[d*(.08+.15*t),-.223+.027*t,.671-.172*t*t],.011,8)
   for(let i=0;i<3;i++){
    rod(head,i===1?fur:russet,[d*.319,-.098+.1*i,.16],[d*(.571-.025*i),-.214+.116*i,-.133],.128,.006,8)
    arc(head,0xb28b6c,t=>[d*(.193+.573*t),-.13-.034*i+(.145-.121*i)*t-.064*t*t,.667-.21*t*t-.072*i],.0065,6)
@@ -7507,12 +7516,12 @@ outgoingLight+=ember*vec3(.91,.423,.013);outgoingLight+=magic*vec3(.72,.21,1.68)
         }
         if(id==='rat'&&chin){
  let f=1-strike,prep=ease(f,0,.6)*(1-ease(f,.65,.96)),bite=strike?ease(f,.64,.99):ease(recovery,0,1)
- let jawOpen=prep*.48+(strike?.52*Math.sin(bite*PI):0),breath=Math.sin(t*3.7)
+ let jawOpen=strike?.66*ease(f,.23,.73)*(1-ease(f,.81,.98)):0,breath=Math.sin(t*3.7)
  pivot.position.y=1+.013*breath+.035*Math.abs(a)-.105*prep+.108*bite
  pivot.position.z=.336*bite-.095*prep
  b.rotation.set(.095*prep-.078*bite-(shock?.17:0),.034*Math.sin(t*2),0)
  h.rotation.set(-.18*prep+.12*bite-.034*breath,.072*Math.sin(2.86*t),.035*Math.cos(t*2.2))
- chin.rotation.x=.094+.035*breath+jawOpen
+ chin.rotation.x=.021+.008*breath+jawOpen
  h.children.forEach(e=>{if(e.name==='earA'||e.name==='earB')e.rotation.x=-.48*prep-.17*bite+.19*Math.pow(Math.max(0,Math.sin(t*4+e.position.x)),16)})
  legs.forEach((leg,i)=>{leg.position.y=(i%2?.728:.69)+(i%2?.042:.139)*prep;leg.rotation.x=(i===0||i===3?1:-1)*a*.5+(i%2?.43:-.57)*bite})
  items.forEach((part,i)=>{
