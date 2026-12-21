@@ -1014,10 +1014,10 @@ nav button,#back{height:40px;min-width:44px}
     <div id="browse">
       <b id="label"></b>
       <p data-t="Glisse pour tourner|Drag to rotate"></p>
-      <button id="prev">◀</button>
+      <button id="prev" aria-label="◀"><svg style="vertical-align:middle;pointer-events:none" width="22" height="22" viewBox="0 0 24 24"><polyline points="16,5 8,12 16,19" fill="none" stroke="currentColor" stroke-width="3"/></svg></button>
       <button id="demo" data-t="Attaque|Attack"></button>
       <button id="portrait" aria-pressed="false" data-t="Zoom|Zoom"></button>
-      <button id="next">▶</button>
+      <button id="next" aria-label="▶"><svg style="vertical-align:middle;pointer-events:none" width="22" height="22" viewBox="0 0 24 24"><polyline points="8,5 16,12 8,19" fill="none" stroke="currentColor" stroke-width="3"/></svg></button>
     </div>
   </div>
   <nav>
@@ -2934,7 +2934,190 @@ if (beast) {
           }
         }
         body.scale.setScalar(brute ? 1.039 : 0.973);
-      }else if(id==='archer'||id==='archer_v2'){
+      }else if(id==='orc'||id==='orc_v2'){
+const heavy=elite||id==='orc_v2',flesh=heavy?0xa02b26:0x687c64,shadow=heavy?0x681618:0x384b3d,
+sun=heavy?0xc84535:0x8b9d80,hair=0x231311,hide=0x371910,wine=0x551621,bronze=0xb7803e,
+tooth=0xe7c58c,plate=0x2e2f37,edge=0x4c525e,ironD=0x24212a,tau=2*PI
+head.userData.brute=heavy
+head.position.set(0,2.013,.292)
+lathe(body,flesh,0,0,0,[[.674,.326,.303],[.896,.464,.36],[1.14,.44,.363],[1.35,.572,.401],[1.557,.718,.438,-.039],[1.764,.731,.457,-.057],[1.933,.544,.393,-.082],[2.065,.238,.319,-.082],[2.1,0,0]],24)
+for(let d of [-1,1]){
+ oval(body,sun,d*.308,1.597,.277,.339,.209,.182,16)
+ rod(body,flesh,[d*.159,1.969,-.106],[d*.696,1.72,-.074],.241,.213,12)
+ for(let j=0;j<2;j++)oval(body,flesh,d*.123,1.316-j*.169,.351,.147,.105,.069,12)
+}
+// Drape a wide strip over each convex cross section of the chest and trapezius.
+const surface=batches.get(body)[0].slice()
+for(let d of [-1,1]){
+ const rows=44,cols=6
+ function rail(u){
+  const cut=[],bias=.274+.131*(u-.5)
+  const x=y=>bias+.16*(y-1)
+  for(let i=0;i<surface.length;i+=9)for(let j=0;j<3;j++){
+   const p=i+3*j,q=i+3*((j+1)%3),a=d*surface[p]-x(surface[p+1]),b=d*surface[q]-x(surface[q+1])
+   if((a<0)===(b<0))continue
+   let t=a/(a-b)
+   cut.push([surface[p+1]+t*(surface[q+1]-surface[p+1])-.96,surface[p+2]+t*(surface[q+2]-surface[p+2])])
+  }
+  const planes=Array.from({length:96},(_,k)=>{
+   let y=Math.sin(k*tau/96),z=Math.cos(k*tau/96),h=0
+   for(let p of cut)h=Math.max(h,y*p[0]+z*p[1])
+   return [y,z,h]
+  })
+  return Array.from({length:rows+1},(_,i)=>{
+   let a=PI*i/rows,y=Math.sin(a),z=Math.cos(a),r=2,ny=0,nz=0
+   for(let [Y,Z,H] of planes){
+    let dot=y*Y+z*Z
+    if(dot>0&&H<dot*r){r=H/dot;ny=Y;nz=Z}
+   }
+   return h=>{let v=.96+y*r+h*ny;return [d*x(v),v,z*r+h*nz]}
+  })
+ }
+ const rails=Array.from({length:cols+1},(_,i)=>rail(i/cols))
+ const strap=(u,v,h)=>rails[Math.round(u*cols)][Math.round(v*rows)](h)
+ for(let depth of [-.014,.038])clothPanel(body,hide,cols,rows,(u,v)=>strap(u,v,depth))
+ for(let side of [0,1]){
+  clothPanel(body,0x28120c,1,rows,(u,v)=>strap(side,v,.038-.052*u))
+  arc(body,0x804728,t=>strap(side,t,.038),.007,rows)
+ }
+ for(let j of [4,10,14,18,25,30,38]){
+  let p=rails[3][j](.042)
+  oval(body,bronze,...p,.022,.022,.022,8)
+ }
+}
+lathe(head,flesh,0,0,0,[[-.32,.233,.215,.098],[-.173,.391,.31,.072],[.012,.409,.396],[.19,.375,.36,-.028],[.3,.305,.306,-.062],[.378,.16,.209,-.081],[.406,0,0,-.11]],22)
+const jaw=joint(head,0,-.181,.11);jaw.name='mandible'
+lathe(jaw,shadow,0,0,0,[[-.242,.115,.122,.139],[-.216,.279,.204,.171],[-.123,.345,.263,.163],[.02,.31,.208,.158],[.049,0,0,.149]],18)
+oval(jaw,flesh,0,-.135,.319,.252,.129,.143,16)
+oval(jaw,0x2e100c,0,.002,.242,.294,.052,.228,16)
+oval(jaw,shadow,0,-.036,.379,.254,.054,.11,16)
+oval(head,flesh,0,-.111,.341,.287,.115,.15,16)
+oval(head,0x260b09,0,-.192,.379,.243,.044,.109,14)
+lathe(head,sun,0,0,0,[[-.125,.08,.062,.455],[-.069,.165,.111,.437],[.007,.114,.103,.41],[.16,.076,.058,.341]],14)
+for(let d of [-1,1]){
+ rod(head,flesh,[d*.348,-.026,-.022],[d*.565,.129,-.189],.134,.005,9)
+ rod(head,shadow,[d*.393,-.012,.048],[d*.527,.098,-.136],.063,.003,8)
+ oval(head,shadow,d*.247,-.045,.303,.149,.094,.091)
+ oval(head,0x200c0a,d*.182,.046,.36,.149,.084,.068,14)
+ let eye=(u,v)=>[d*(.092+.192*u),.024+.07*u+.043*Math.sin(PI*u)*Math.cos(v*PI),.442-.064*u*u]
+ clothPanel(head,0xff2e09,12,5,eye)
+ oval(head,0xffae35,d*.176,.06,.434,.018,.029,.009,8)
+ rod(head,shadow,[d*.032,.093,.414],[d*.357,.191,.218],.08,.042,10)
+ clothPanel(head,flesh,16,9,(u,v)=>[d*(.032+.319*u),.067+.128*u+.118*v-.036*Math.sin(PI*u),.481-.205*u*u-.141*v*v+.012*Math.sin(PI*v)])
+ arc(head,shadow,t=>[d*(.09+.171*t),.171+.061*t,.393-.066*t],.012,7)
+ oval(head,0x260908,d*.172,.057,.445,.012,.028,.008,8)
+ oval(head,0x30100d,d*.087,-.087,.513,.046,.026,.022)
+ lathe(jaw,tooth,d*.23,0,0,[[-.117,.046,.044,.394],[-.05,.073,.061,.433],[.041,.057,.046,.461,.021*d],[.128,.032,.029,.457,.016*d],[heavy?.261:.194,0,0,.422,-.012*d]],11)
+ rod(jaw,tooth,[d*.125,-.034,.46],[d*.131,.027,.465],.026,.004)
+ arc(head,shadow,t=>[d*(.109+.192*t),-.09-.102*t,.461-.17*t*t],.012,8)
+}
+for(let i=-2;i<=2;i++){
+ let x=i*.043
+ rod(head,hair,[x,.31,.118],[x*1.58,.526-.022*i*i,-.152],.063,.026,8)
+}
+for(let j=0;j<7;j++){
+ let k=j/6
+ rod(head,hair,[0,.302-.29*k*k,.14-.536*k],[0,.514+.091*Math.sin(k*PI)-.33*k*k,-.024-.548*k],.1,.008,7)
+}
+for(let j=0;j<2;j++)arc(head,heavy?0xe89a77:0x485849,t=>[.17+.114*t+.054*j,.272-.282*t,.267+.113*t-.042*j],.012,7)
+if(heavy)arc(head,bronze,t=>[.093*Math.cos(t*tau),-.132+.091*Math.sin(t*tau),.547],.017,18)
+const skirt=joint(body,0,.897,0);tails.push(skirt)
+for(let j=0;j<12;j++){
+ let panel=(u,v)=>{let a=(j+u-.5)*tau/12,w=.47+.133*v
+ return [w*Math.sin(a),-v*(.294+.079*Math.sin(PI*u)+.113*(j===0)),w*.813*Math.cos(a)]}
+ clothPanel(skirt,j===0?wine:j%2?hide:0x4c291b,5,4,panel)
+ arc(skirt,bronze,t=>panel(.05,t),.008,4)
+}
+lathe(body,hide,0,0,0,[[.834,.501,.409],[1.037,.485,.385]],24)
+for(let y of [.85,1.006])lathe(body,bronze,0,y,0,[[0,.506,.414],[.021,.505,.41]],22)
+oval(body,bronze,0,.94,.414,.154,.127,.046,8)
+oval(body,ironD,0,.94,.443,.102,.087,.037,8)
+for(let d of [-1,1]){
+ let thigh=joint(body,d*.255,.754,0);limbs.push(thigh)
+ let knee=joint(thigh,d*.17,-.337,.137);knee.name='orcKnee'+d
+ rod(thigh,0x41271e,[0,0,0],[d*.17,-.337,.137],.237,.153,12)
+ oval(knee,plate,0,0,.039,.163,.162,.164)
+ rod(knee,hide,[0,.011,0],[d*.023,-.319,-.107],.169,.135,12)
+ for(let j=0;j<2;j++)rod(knee,j?bronze:ironD,[0,-.115-.102*j,-.043],[0,-.168-.102*j,-.059],.171-.012*j)
+ oval(knee,hide,d*.035,-.298,.019,.199,.126,.291,14)
+ oval(knee,plate,d*.035,-.307,.162,.195,.107,.174,14)
+ const arm=joint(body,d*.708,1.694,-.029);arms.push(arm)
+ const el=joint(arm,d*.204,-.497,0);el.name='orcElbow'+d
+ const fist=(d<0)?joint(body):joint(el,0,-.506,0);fist.name='orcFist'+d
+ oval(arm,flesh,0,-.038,0,.309,.314,.32,18)
+ rod(arm,flesh,[0,0,0],[d*.204,-.497,0],.247,.157,12)
+ oval(arm,sun,d*.13,-.281,.077,.215,.257,.172,12)
+ oval(el,shadow,0,0,0,.179,.175,.174)
+ lathe(el,flesh,0,0,0,[[-.487,.136,.129],[-.244,.214,.218],[-.127,.22,.218],[.022,.156,.158]],16)
+ for(let j=0;j<4;j++)rod(el,j===0||j===3?bronze:heavy?plate:hide,[0,-.184-j*.072,0],[0,-.261-j*.072,0],.236-.016*j,.221-.016*j,14)
+ if(d<0){
+  oval(fist,flesh,d*.091,0,-.061,.134,.19,.132,12)
+  for(let k=0;k<4;k++){
+   let y=(k-1.5)*.083
+   rod(fist,sun,[d*.135,y,-.046],[d*.134,y,.081],.06,.052)
+   rod(fist,flesh,[d*.134,y,.081],[-d*.034,y,.129],.054,.041)
+   oval(fist,heavy?plate:sun,d*.148,y,.075,.062,.05,.056,8)
+  }
+  rod(fist,flesh,[d*.042,.113,-.124],[-d*.116,.078,-.069],.081,.065)
+  rod(fist,sun,[-d*.116,.078,-.069],[-d*.105,.03,.07],.066,.051)
+ }else{
+ oval(fist,flesh,0,-.089,0,.218,.217,.21,14)
+ for(let k=0;k<4;k++){
+  let z=(k-1.5)*.096
+  oval(fist,sun,d*.092,-.192,z,.115,.117,.064)
+  oval(fist,shadow,-d*.028,-.234,z,.091,.07,.057)
+  if(heavy)oval(fist,plate,d*.115,-.253,z,.099,.079,.055,8)
+ }
+ rod(fist,flesh,[-d*.13,-.02,.116],[-d*.175,-.166,.024],.083,.067)
+ }
+ if(heavy||d===1){
+  const bodyShoulder=joint(body,d*.782,1.694,-.029);bodyShoulder.scale.x=.755;bodyShoulder.name='orcGuard'+d
+  lathe(bodyShoulder,heavy?plate:hide,0,0,0,[[.023,.361,.367],[.138,.35,.345],[.265,.253,.249],[.317,.096,.101],[.323,0,0]],16)
+  lathe(bodyShoulder,bronze,0,0,0,[[.012,.371,.374],[.063,.369,.376]],16)
+  for(let j=-2;j<=2;j++)oval(bodyShoulder,edge,.126*j,.113,.353-.028*j*j,.028,.027,.024,8)
+  if(heavy)for(let j=0;j<3;j++)rod(bodyShoulder,edge,[d*(.04+.108*j),.26-.041*j,0],[d*(.062+.216*j),.531-.115*j,-.055],.087,.004,8)
+ }
+}
+const weapon=joint(body);weapon.name=heavy?'femur':'oakClub'
+if(!heavy){
+ // Split oak with a faceted striking head and two forged hoops.
+ const oak=0x643318,bark=0x392011
+ lathe(weapon,oak,0,0,0,[[-.425,0,0],[-.406,.112,.111],[-.344,.095,.093],[.235,.09,.09],[.44,.136,.126],[.64,.198,.184],[1.094,.248,.232],[1.196,.218,.206],[1.226,.15,.148],[1.23,0,0]],13)
+ for(let j=0;j<13;j++){
+  const ang=j*tau/13
+  arc(weapon,j%3?bark:0xab6734,t=>{
+   let theta=ang+.066*Math.sin(7*t+j),r=.107+.104*Math.min(1,t*2.5)+.031*t
+   return [r*Math.sin(theta),.334+.789*t,r*.963*Math.cos(theta)]},.009,9)
+ }
+ for(let [y,r] of [[-.384,.116],[.26,.112],[.643,.218],[1.043,.265]]){
+  rod(weapon,ironD,[0,y-.053,0],[0,y+.053,0],r,r+.008,14)
+  for(let h of [-.053,.047])rod(weapon,edge,[0,y+h,0],[0,y+h+.013,0],r+.012,r+.012,14)
+  if(y>.5)for(let j=0;j<8;j++){
+   let a=j*PI/4+y
+   oval(weapon,bronze,r*Math.cos(a),y,r*Math.sin(a),.031,.034,.031,7)}
+ }
+ for(let j=0;j<6;j++){
+  let a=j*PI/3
+  rod(weapon,plate,[.211*Math.sin(a),.848,.211*Math.cos(a)],[.319*Math.sin(a),.886,.319*Math.cos(a)],.063,.024,6)
+ }
+}else{
+ // A bowed shaft, paired condyles at the butt, and an offset round head on a short neck.
+ const ivory=0xc8ad7b,worn=0x96784e,cap=0xe2ca99
+ lathe(weapon,ivory,0,0,0,[[-.525,.087,.125],[-.443,.193,.15],[-.339,.139,.117],[-.283,.103,.103],[.316,.104,.104],[.614,.118,.124,.021,-.022],[.807,.134,.147,.036,-.034],[.988,.169,.172,.017,-.047],[1.109,.193,.172,0,-.016],[1.196,.131,.12,0,-.048],[1.222,0,0]],17)
+ for(let d of [-1,1])oval(weapon,ivory,d*.102,-.469,0,.118,.148,.158,16)
+ rod(weapon,ivory,[.017,1.025,0],[.223,1.238,.021],.134,.123,15)
+ oval(weapon,cap,.251,1.254,.02,.204,.198,.211,18)
+ oval(weapon,ivory,-.133,1.126,0,.138,.184,.16,14)
+ oval(weapon,worn,.105,.91,-.041,.076,.087,.079)
+ for(let j=0;j<5;j++)arc(weapon,worn,t=>[-.094+j*.037+.018*Math.sin(t*4+j),.678+.29*t,.13+.036*Math.sin(t*2)-.024*j*.1],.006,6)
+ for(let y of [-.264,.27])rod(weapon,wine,[0,y-.034,0],[0,y+.034,0],.127,.127,14)
+}
+for(let j=0;j<(heavy?8:8);j++){
+ let y=(heavy?-.23:-.243)+j*.058
+ rod(weapon,j%3?hide:0x693825,[0,y,0],[0,y+.059,0],heavy?.115:.099,heavy?.111:.095,12)}
+body.scale.set(heavy?1.095:1,heavy?1.044:1,heavy?1.055:1)
+}else 
+if(id==='archer'||id==='archer_v2'){
 const sniper=elite||id==='archer_v2'
 head.userData.sniper=sniper
 const brute=false,tau=2*PI,skin=brute?0x9f2e23:sniper?0x75849a:0x406932,shade=brute?0x6c211e:sniper?0x344051:0x30471e,
@@ -6999,7 +7182,7 @@ body.scale.setScalar(.973)
       });
       material.userData.tint = { value: new T.Color(0) };
       material.onBeforeCompile = (shader) => {
-        shader.uniforms.sniperSkin={value:o.getObjectByName('j2')?.userData.sniper?1:0};shader.uniforms.cloakColor = material.userData.tint;
+        shader.uniforms.orcTone={value:id==='orc'||id==='orc_v2'?1:0};shader.uniforms.sniperSkin={value:o.getObjectByName('j2')?.userData.sniper?1:0};shader.uniforms.cloakColor = material.userData.tint;
         shader.uniforms.greenskin = {
           value: id === "goblin" || id === "goblin_v2" ? 1 : 0,
         };
@@ -7011,7 +7194,7 @@ body.scale.setScalar(.973)
         shader.uniforms.isWanderer = { value: id === "player0" ? 1 : 0 };
         shader.uniforms.eyePulse = material.userData.eyePulse = { value: 1 };
         shader.fragmentShader =
-          "uniform vec3 cloakColor; uniform float sniperSkin;uniform float greenskin;uniform float king;uniform float isKnight;uniform float isArc;uniform float isScout;uniform float isRogue;uniform float isWanderer; uniform float eyePulse;\n" +
+          "uniform vec3 cloakColor; uniform float orcTone; uniform float sniperSkin;uniform float greenskin;uniform float king;uniform float isKnight;uniform float isArc;uniform float isScout;uniform float isRogue;uniform float isWanderer; uniform float eyePulse;\n" +
           shader.fragmentShader;
         shader.vertexShader =
           "attribute float cavity; varying float vCavity;\n" +
@@ -7031,7 +7214,7 @@ float steel=step(dye.r*1.015,dye.b)*step(.022,dye.b);
 float gold=step(.26,dye.r)*step(.092,dye.g)*step(dye.b*1.88,dye.g)*step(dye.r,.79);
 float metal=max(steel,gold);if(isArc>.5)metal=gold;if(isKnight>.5)metal=max(gold,steel*step(dye.b,dye.r*2.72));if(isScout>.5)metal=gold*step(.385,dye.r)*step(1.24*dye.g,dye.r)*step(dye.b,.099);
 float slate=sniperSkin*(1.-step(.006,min(min(distance(dye,vec3(.178,.231,.323)),distance(dye,vec3(.034,.051,.082))),min(distance(dye,vec3(.485,.578,.694)),distance(dye,vec3(.136,.175,.258))))));
-if(slate>.5)metal=0.;
+if(slate>.5||orcTone>.5&&dye.g<.174&&dye.r>.084)metal=0.;
 if(isWanderer>.5)metal=gold*step(.53,dye.r);
 float cloth=isWanderer>.5?0.:(1.-metal)*step(4.5*dye.g,dye.r)*step(.018,dye.r);
 float leather=(1.-metal)*(1.-cloth)*step(.115,dye.r);
@@ -7066,6 +7249,7 @@ if(king>.5){
 if(isArc>.5&&metal<.5)diffuseColor.rgb=dye*(.64+.94*h)*occ;
 float magic=isArc*step(.97,dye.b)*step(.49,dye.r)*step(dye.g,.35);
 if(greenskin>.5&&metal<.5)diffuseColor.rgb=dye*(.67+.95*h)*occ;
+if(orcTone>.5)diffuseColor.rgb=mix(dye*(.59+.79*h),pigment*(.41+.78*h),metal)*occ;
 if(slate>.5)diffuseColor.rgb=dye*(.43+.62*h)*occ;
 float ember=greenskin*step(.98,dye.r)*step(.45,dye.g)*step(dye.b,.075);
 float venom=isRogue*step(.66,dye.g)*step(dye.r,.4)*step(dye.b,.18);
@@ -7154,7 +7338,9 @@ outgoingLight+=ember*vec3(.91,.423,.013);outgoingLight+=magic*vec3(.72,.21,1.68)
       const chin = o.getObjectByName("mandible"),
         brows = o.getObjectByName("brow"),
         knees = ["leftKnee", "rightKnee"].map((n) => o.getObjectByName(n));
-      const arch=(id==='archer'||id==='archer_v2')?Object.fromEntries(['shortbow','shaft','gobKneeL','gobKneeR',...[-1,1].flatMap(d=>['string','upper','lower','hand'].map(k=>k+d))].map(k=>[k,o.getObjectByName(k)])):null
+      const orcRig=(id==='orc'||id==='orc_v2')?Object.fromEntries([-1,1].flatMap(d=>['orcElbow','orcFist','orcKnee','orcGuard'].map(k=>k+d)).map(k=>[k,o.getObjectByName(k)])):null
+if(orcRig)orcRig.weapon=o.getObjectByName(h.userData.brute?'femur':'oakClub')
+const arch=(id==='archer'||id==='archer_v2')?Object.fromEntries(['shortbow','shaft','gobKneeL','gobKneeR',...[-1,1].flatMap(d=>['string','upper','lower','hand'].map(k=>k+d))].map(k=>[k,o.getObjectByName(k)])):null
 const ease = T.MathUtils.smoothstep;
       o.pose = (
         t,
@@ -7755,7 +7941,52 @@ if (gobRig) {
           });
           items[0].rotation.set(0.065 + 0.072 * run, 0.031 * a, 0.051 * a);
         }
-        if(arch){
+        if(orcRig){
+ const heavy=h.userData.brute,f=1-strike,air=Math.sin(3.2*t)
+ const hit=strike?ease(f,heavy?.66:.59,.985):ease(recovery,0,1)
+ const lift=strike?ease(f,0,heavy?.625:.57)*(1-hit):0
+ const sweep=Math.sin(PI*hit)*(strike?1:0)
+ b.rotation.set(.043+.047*run-.113*lift+.141*hit-(shock?.17:0),heavy?-.13-.53*lift+.458*hit:-.084-.48*lift+.35*hit,.037*lift-.048*hit)
+ pivot.position.y=1+.018*air+.048*Math.abs(a)-.041*lift-.06*hit
+ pivot.position.z=.156*hit
+ h.rotation.set(-.078+.078*lift-.022*hit,-.82*b.rotation.y+.036*Math.sin(t*2),-.03)
+ chin.rotation.x=.053+.034*air+.38*lift+.164*hit
+ items[0].rotation.set(.104+.092*run,.04*a,.011*air)
+ const V=T.Vector3,W=orcRig.weapon
+ const yaw=heavy?-.62-.29*lift+.721*hit:-.59-.14*lift+.76*hit
+ const pitch=heavy?.897+1.092*lift-1.077*hit:.939+1.035*lift-1.192*hit
+ W.rotation.set(PI/2-pitch,yaw,0,'YXZ')
+ if(heavy)W.rotateY(.34)
+ W.position.set(heavy?-.867-.225*lift+.492*hit:-.855-.171*lift+.461*hit,
+  (heavy?1.032+.986*lift+.113*hit:1.028+.99*lift+.097*hit)+.033*air+.047*a+.11*sweep,
+  heavy?.674-.316*lift+.157*hit+.175*sweep:.663-.312*lift+.198*hit+.217*sweep)
+ for(let i=0;i<2;i++){
+  const d=i?1:-1,el=orcRig['orcElbow'+d],palm=orcRig['orcFist'+d],step=d*a
+  const guard=orcRig['orcGuard'+d],arm=hands[i]
+  if(!i){
+   const goal=new V(0,0,0).applyQuaternion(W.quaternion).add(W.position)
+   const dir=goal.clone().sub(arm.position),len=dir.length();dir.normalize()
+   const pole=new V(d,-.85+.64*lift,-.51)
+   pole.addScaledVector(dir,-pole.dot(dir)).normalize()
+   const elbow=arm.position.clone().lerp(goal,.47).addScaledVector(pole,Math.sqrt(Math.max(.006,.566**2-len**2*.25)))
+   const upper=elbow.clone().sub(arm.position),lower=goal.clone().sub(elbow)
+   arm.quaternion.setFromUnitVectors(new V(d*.204,-.497,0).normalize(),upper.clone().normalize())
+   el.position.copy(upper).applyQuaternion(arm.quaternion.clone().invert())
+   el.quaternion.setFromUnitVectors(new V(0,-1,0),lower.clone().normalize()).premultiply(arm.quaternion.clone().invert())
+   el.scale.y=lower.length()/.546
+   palm.position.copy(goal);palm.quaternion.copy(W.quaternion)
+   if(guard)guard.rotation.x=-.18-.46*lift-.163*hit
+  }else{
+   arm.rotation.set(-.153+.24*step+.033*air-.56*lift+.35*hit,-.042,heavy?.227+.244*hit:.14)
+   guard.rotation.x=arm.rotation.x*.94
+   el.rotation.set(-.83-.044*air-.33*lift,0,-.34)
+   palm.rotation.set(.084,-.131,-.17)
+  }
+  legs[i].rotation.x=.49*step+d*.122*hit-.094*lift
+  orcRig['orcKnee'+d].rotation.x=.561*Math.max(0,step)+.145*lift
+ }
+}
+if(arch){
  const V=T.Vector3,Y=new V(0,1,0),f=1-strike,aim=strike?ease(f,0,.76):ease(recovery,.09,.92),draw=strike?ease(f,.16,.92):0
  const relax=1-aim,breath=.016*Math.sin(t*3.6),after=recovery?1-recovery:1
  b.rotation.set(shock?-.23:0,-.34-.77*aim,0)
@@ -11652,7 +11883,7 @@ function skillHUD() {
       ...classes.map((row) => ["player", row[0]]),
       ["goblin", "Gobelin|Goblin"],
       ["goblin_v2", "Gobelin brutal|Goblin Brute"],
-      ["rat", "Rat|Rat"],['rat_v2','Rat pestiféré|Plague Rat'],['archer','Archer gobelin|Goblin Archer'],['archer_v2','Tireur gobelin|Goblin Sniper'],
+      ["rat", "Rat|Rat"],['rat_v2','Rat pestiféré|Plague Rat'],['archer','Archer gobelin|Goblin Archer'],['archer_v2','Tireur gobelin|Goblin Sniper'],['orc','Orc|Orc'],['orc_v2','Brute orque|Orc Brute'],
     ];
     let displayModel,
       selection = 0,
@@ -11691,7 +11922,7 @@ function skillHUD() {
         displayModel.outfit = kit(displayModel, fresh(selection - 1), []);
       displayModel.position.y = -0.03;
       stand.add(displayModel);
-      spin=id==='archer_v2'?.48:id==='archer'?1.01:(id==='rat'||id==='rat_v2')?-.62: id.startsWith("boss")
+      spin=id==='orc'?-.29:id==='orc_v2'?-.27:id==='archer_v2'?.48:id==='archer'?1.01:(id==='rat'||id==='rat_v2')?-.62: id.startsWith("boss")
         ? -0.21
         : selection === 2
           ? 0.18
@@ -11765,8 +11996,8 @@ function frameMenu(gallery){
  if(wide)x0=panel.right+8
  else y1=panel.top-7
  const zoomed=gallery&&portrait, boss=selection===0, hero=selection>=1&&selection<=5
- const spanX=zoomed?1.87:boss?4.66:hero?3.65:4.18
- const spanY=zoomed?1.82:boss?3.99:hero?3.49:3.67
+ const spanX=zoomed?1.87:boss?4.66:hero?3.65:selection===13?5.72:selection===12?4.99:4.18
+ const spanY=zoomed?1.82:boss?3.99:hero?3.49:selection>=12?4.19:3.67
  const scale=Math.max(spanX/Math.max(1,x1-x0),spanY/Math.max(1,y1-y0))
  const cx=(x0+x1)/2-screen.left,cy=(y0+y1)/2-screen.top
  const aim=zoomed?(boss?.78:hero?.58:.32):hero?-.115:-.065
@@ -11778,8 +12009,8 @@ function show(t) {
 if(!frameMenu(true)){
       let a = innerWidth / innerHeight,
         h = Math.max(
-          1.92,
-          (selection >= 1 && selection <= 5 ? 1.68 : 2.28) / a,
+          selection>=12?2.18:1.92,
+          (selection >= 1 && selection <= 5 ? 1.68 : selection===13?2.86:selection===12?2.5:2.28) / a,
         );
       if (portrait) {
         h = Math.max(0.99, 0.88 / a);
