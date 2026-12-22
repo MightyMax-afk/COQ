@@ -12173,6 +12173,21 @@ window.addEventListener('pageshow',syncMenuViewport)
 const fitObserver=new ResizeObserver(()=>{framingDirty=true})
 for(const el of ['#card','#browse','nav','#back'])fitObserver.observe($(el))
 syncMenuViewport()
+// The mobile frustum is cached. Always zoom from its original bounds around the plinth.
+let trollView
+function rememberTrollView(y){
+ trollView={left:lens.left,right:lens.right,top:lens.top,bottom:lens.bottom,y}
+}
+function frameTroll(elapsed){
+ const v=trollView
+ const arc=T.MathUtils.smoothstep(elapsed,0,.33)*(1-T.MathUtils.smoothstep(elapsed,.90,1.29))
+ const scale=1+.54*arc
+ lens.left=v.left*scale
+ lens.right=v.right*scale
+ lens.top=v.y+(v.top-v.y)*scale
+ lens.bottom=v.y+(v.bottom-v.y)*scale
+ lens.updateProjectionMatrix()
+}
 function frameMenu(gallery){
  if(!touchUI.matches)return false
  const key=[gallery,portrait,selection].join('/')
@@ -12187,13 +12202,13 @@ function frameMenu(gallery){
  if(wide)x0=panel.right+8
  else y1=panel.top-7
  const zoomed=gallery&&portrait, boss=selection===0, hero=selection>=1&&selection<=5
- const flailArc=selection===14&&gallery?T.MathUtils.smoothstep(clock.elapsedTime-showTime,0,.35)*(1-T.MathUtils.smoothstep(clock.elapsedTime-showTime,.86,1.24)):0
- const spanX=zoomed?1.87:boss?4.66:hero?3.65:selection===13?5.72:selection===12?4.99:selection===14?5.5+1.18*flailArc:4.18
- const spanY=zoomed?1.82:boss?3.99:hero?3.49:selection===14?4.19+1.28*flailArc:selection>=12?4.19:3.67
+ const spanX=zoomed?1.87:boss?4.66:hero?3.65:selection===13?5.72:selection===12?4.99:selection===14?5.66:4.18
+ const spanY=zoomed?1.82:boss?3.99:hero?3.49:selection>=12?4.19:3.67
  const scale=Math.max(spanX/Math.max(1,x1-x0),spanY/Math.max(1,y1-y0))
  const cx=(x0+x1)/2-screen.left,cy=(y0+y1)/2-screen.top
  const aim=zoomed?(boss?.78:hero?.58:.32):hero?-.115:-.065
  Object.assign(lens,{left:-cx*scale,right:(screen.width-cx)*scale,top:cy*scale+aim,bottom:(cy-screen.height)*scale+aim})
+ if(gallery&&selection===14&&!portrait)rememberTrollView(aim)
  lens.updateProjectionMatrix()
  return true
 }
@@ -12202,7 +12217,7 @@ if(!frameMenu(true)){
       let a = innerWidth / innerHeight,
         h = Math.max(
           selection>=12?2.18:1.92,
-          (selection >= 1 && selection <= 5 ? 1.68 : selection===13?2.86:selection===12?2.5:selection===14?2.59:2.28) / a,
+          (selection >= 1 && selection <= 5 ? 1.68 : selection===13?2.86:selection===12?2.5:selection===14?2.83:2.28) / a,
         );
       if (portrait) {
         h = Math.max(0.99, 0.88 / a);
@@ -12218,7 +12233,11 @@ if(!frameMenu(true)){
       } else
         Object.assign(lens, { left: -h * a, right: h * a, top: h, bottom: -h });
       lens.updateProjectionMatrix();};
-      displayModel.rotation.y =
+      if(selection===14&&!portrait){
+ if(!touchUI.matches)rememberTrollView(0)
+ frameTroll(t-showTime)
+}
+displayModel.rotation.y =
         spin + (drag == null ? 0.13 * Math.sin(t * 0.85) : 0);
       let elapsed = t - showTime;
       displayModel.pose(
@@ -12231,11 +12250,7 @@ if(!frameMenu(true)){
         elapsed >= 0.86 ? Math.max(0, 1 - (elapsed - 0.86) / 0.32) : 0,
         true,
       );
-      if(selection===14&&!portrait){
- const pos=displayModel.getObjectByName('flailHead').getWorldPosition(new T.Vector3())
- const shift=Math.sign(pos.x)*Math.max(0,Math.abs(pos.x)-2.05)*.61
- lens.left+=shift;lens.right+=shift;lens.updateProjectionMatrix()
-}
+      
 $("#label").textContent = tr(collection[selection][1]);
       renderer.render(exhibit, lens);
     }
