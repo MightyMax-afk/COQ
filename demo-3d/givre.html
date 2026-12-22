@@ -3072,8 +3072,8 @@ if (beast) {
   }
   const hand=joint(el,0,-.566,0);hand.name='trollHand'+d
   lathe(hand,skin,0,0,0,[[-.25,.028,.153,0,.026*d],[-.20,.088,.231,0,.027*d],[-.107,.116,.208],[-.025,.132,.156],[.042,.12,.137]],16)
-  if(!ice&&d<0){
-   const steel=0x82909c,iron=0x303946,edge=0xc2c6bd,gold=0xc68d44
+  if(d<0){
+   const steel=ice?0x86bdda:0x82909c,iron=ice?0x15293e:0x303946,edge=0xc2c6bd,gold=ice?0xd3e9f3:0xc68d44
    // Grasp the leather wrap along the knuckle line.
    for(let j=0;j<4;j++){
     const z=.11*j-.165
@@ -3084,14 +3084,21 @@ if (beast) {
    taper(hand,skin,t=>[.035+.111*Math.sin(t*2.31),-.08-.193*t,.129+.061*Math.sin(t*PI)-.056*t],t=>.084-.035*t,9)
    const grip=joint(hand,.034,-.218,0)
    const shaft=(c,a,b,r,s=r)=>rod(grip,c,[0,0,a],[0,0,b],r,s,14)
-   shaft(0x563220,-.415,.835,.067,.086)
-   for(let j=-5;j<=5;j++)shaft(j%2?0x321f1b:hide,j*.056,j*.056+.054,.08,.075)
+   shaft(ice?0x164366:0x563220,-.415,.835,.067,.086)
+   for(let j=-5;j<=5;j++)shaft(j%2?(ice?0x354555:0x321f1b):hide,j*.056,j*.056+.054,.08,.075)
    for(let z of [-.345,.324,.684,.796]){
     shaft(iron,z-.047,z+.047,.098)
     shaft(gold,z-.023,z+.013,.102)
    }
    oval(grip,steel,0,0,-.415,.11,.11,.103,12)
-   shaft(gold,-.565,-.475,.006,.078)
+   if(ice){
+    shard(grip,[0,0,-.456],[.009,0,-.664],.089)
+    for(let j=0;j<6;j++){
+     const a=j*tau/6
+     arc(grip,j%2?steel:0x24d5ff,t=>[.081*Math.sin(a+.43*t),.081*Math.cos(a+.43*t),.361+.285*t],.009,5)
+    }
+    shaft(0x27dfff,.727,.748,.092)
+   }else shaft(gold,-.565,-.475,.006,.078)
    shaft(steel,.83,.912,.101,.049)
    const anchor=joint(grip,0,0,.938);anchor.name='flailPivot'
    let end=anchor
@@ -3099,11 +3106,33 @@ if (beast) {
     const link=j?joint(end,0,-.115,0):anchor
     if(j)link.name='flailLink'+j
     const a=PI*.25+j*PI*.5
-    arc(link,j%2?steel:0xa8a89d,t=>[.054*Math.cos(a)*Math.sin(t*tau),-.056+.097*Math.cos(t*tau),.054*Math.sin(a)*Math.sin(t*tau)],.021,14)
+    arc(link,j%2?steel:ice?0xbedde9:0xa8a89d,t=>[.054*Math.cos(a)*Math.sin(t*tau),-.056+.097*Math.cos(t*tau),.054*Math.sin(a)*Math.sin(t*tau)],.021,14)
     end=link
    }
    rod(end,gold,[0,-.12,0],[0,-.233,0],.042,.107)
    const ball=joint(end,0,-.442,0);ball.name='flailHead'
+   if(ice){
+    // Faceted blue ice, split by a luminous seam and two dark iron hoops.
+    lathe(ball,0x2771a0,0,0,0,[[-.276,0,0],[-.168,.204,.204],[-.08,.25,.25],[.08,.25,.25],[.168,.204,.204],[.276,0,0]],10)
+    lathe(ball,0x29ceff,0,0,0,[[-.05,.257,.257],[.05,.257,.257]],10)
+    for(let d of [-1,1]){
+     const y=d*.072
+     lathe(ball,iron,0,0,0,[[y-.031,.258,.258],[y,.28,.28],[y+.031,.258,.258]],10)
+     arc(ball,steel,t=>[.278*Math.sin(t*tau),y,.278*Math.cos(t*tau)],.01,10)
+     for(let k=0;k<5;k++){
+      const a=tau*(k+.17*d)/5
+      shard(ball,[.13*Math.sin(a),d*.135,.13*Math.cos(a)],[.297*Math.sin(a),d*.294,.297*Math.cos(a)],.084)
+     }
+    }
+    for(let k=0;k<7;k++){
+     const a=tau*(k+.21)/7
+     const pt=r=>[r*Math.sin(a),0,r*Math.cos(a)]
+     rod(ball,iron,pt(.224),pt(.278),.092,.079,7)
+     shard(ball,pt(.263),pt(k%2?.451:.48),.078)
+    }
+    shard(ball,[0,-.20,0],[0,-.44,.014],.105)
+    continue
+   }
    oval(ball,iron,0,0,0,.262,.264,.262,16)
    lathe(ball,steel,0,0,0,[[-.062,.258,.258],[-.045,.274,.274],[.045,.274,.274],[.062,.258,.258]],18)
    for(let y of [-.049,.049])arc(ball,gold,t=>[.269*Math.sin(t*tau),y,.269*Math.cos(t*tau)],.012,20)
@@ -7536,7 +7565,7 @@ outgoingLight+=ember*vec3(.91,.423,.013);outgoingLight+=magic*vec3(.72,.21,1.68)
         brows = o.getObjectByName("brow"),
         knees = ["leftKnee", "rightKnee"].map((n) => o.getObjectByName(n));
       const trollRig=(id==='troll'||id==='troll_v2')&&!elite?Object.fromEntries([-1,1].flatMap(d=>['trollKnee','trollElbow','trollHand'].map(k=>k+d)).map(k=>[k,o.getObjectByName(k)])):null
-if(trollRig&&id==='troll')trollRig.chain=Array.from({length:6},(_,j)=>o.getObjectByName(j?'flailLink'+j:'flailPivot'))
+if(trollRig)trollRig.chain=Array.from({length:6},(_,j)=>o.getObjectByName(j?'flailLink'+j:'flailPivot'))
 const orcRig=(id==='orc'||id==='orc_v2')?Object.fromEntries([-1,1].flatMap(d=>['orcElbow','orcFist','orcKnee','orcGuard'].map(k=>k+d)).map(k=>[k,o.getObjectByName(k)])):null
 if(orcRig)orcRig.weapon=o.getObjectByName(h.userData.brute?'femur':'oakClub')
 const arch=(id==='archer'||id==='archer_v2')?Object.fromEntries(['shortbow','shaft','gobKneeL','gobKneeR',...[-1,1].flatMap(d=>['string','upper','lower','hand'].map(k=>k+d))].map(k=>[k,o.getObjectByName(k)])):null
@@ -8140,30 +8169,11 @@ if (gobRig) {
           });
           items[0].rotation.set(0.065 + 0.072 * run, 0.031 * a, 0.051 * a);
         }
-        if(trollRig&&id==='troll_v2'){
- const breath=Math.sin(2.1*t),step=run*Math.sin(7.4*t)
- const progress=1-strike,slam=strike?ease(progress,.62,.98):ease(recovery,0,1)
- const lift=strike?ease(progress,.04,.62)*(1-slam):0
- const reach=strike?Math.sin(PI*slam):0
- b.rotation.set(.111+.024*breath-.288*lift+.318*slam,.064*step-.059*lift,.019*breath-.041*step)
- pivot.position.y=1+.017*breath+.042*Math.abs(step)+.014*lift-.016*slam
- pivot.position.z=.151*slam
- h.rotation.set(-.12-.028*breath-.132*lift-.077*slam,-.055*step,.021*breath)
- chin.rotation.x=.113+.05*breath+.51*lift+.21*reach
- items[0].rotation.set(.05+.171*run,0,.06*step)
- for(let i=0;i<2;i++){
-  let d=i?1:-1,k=d*step
-  hands[i].rotation.set(-.23+.36*k+.039*breath-1.71*lift-.68*slam-.33*reach,0,d*(.198+.084*lift-.22*slam))
-  trollRig['trollElbow'+d].rotation.set(-.637-.019*breath-.206*lift+.29*slam,0,-d*(.29+.23*slam))
-  trollRig['trollHand'+d].rotation.set(.095-.57*lift+.227*slam,d*(.69-.31*lift),.15*d)
-  legs[i].rotation.x=.41*k-.406*slam+.285*lift
-  trollRig['trollKnee'+d].rotation.x=.44*Math.max(0,k)+.105*slam
- }
-}else 
-if(trollRig){
- const f=1-strike,hit=strike?ease(f,.62,.985):ease(recovery,0,1)
- const wind=strike?ease(f,0,.62)*(1-hit):0
- const air=Math.sin(t*2.61),swing=strike?Math.sin(PI*hit):0
+        if(trollRig){
+ const glacial=id==='troll_v2',turnAt=glacial?.66:.62
+ const f=1-strike,hit=strike?ease(f,turnAt,.985):ease(recovery,0,1)
+ const wind=strike?ease(f,0,turnAt)*(1-hit):0
+ const air=Math.sin(t*(glacial?2.1:2.61)),swing=strike?Math.sin(PI*hit):0
  const stride=run*Math.sin(t*8.6)
  b.rotation.set(.137+.018*air+.043*run-.169*wind+.12*hit-(shock?.23:0),-.106-.558*wind+.618*hit+.121*stride,.074*wind-.086*hit-.046*stride)
  pivot.position.y=1+.018*air+.046*Math.abs(stride)-.067*wind-.046*hit
@@ -8179,7 +8189,7 @@ if(trollRig){
   hand.rotation.set(.116-.27*wind-.193*swing,.76*d-.27*hit,.215*d)
   if(!i){
    // Solve the wrist in model space so the chain hangs vertically during idle.
-   hands[i].rotation.x=-.34+.116*k-1.07*wind-.51*hit-.38*swing
+   hands[i].rotation.x=(glacial?-.51:-.34)+.116*k-1.07*wind-.51*hit-.38*swing
    hands[i].rotation.z=-.29-.19*wind+.19*hit
    el.rotation.x=-1.08-.048*air-.03*wind+.29*hit-.19*Math.sin(PI*hit)*(strike?0:1)-.115*k
    const q=new T.Quaternion(),rot=new T.Euler()
@@ -12176,7 +12186,7 @@ function skillHUD() {
         displayModel.outfit = kit(displayModel, fresh(selection - 1), []);
       displayModel.position.y = -0.03;
       stand.add(displayModel);
-      spin=id==='troll_v2'?-.31:id==='troll'?.32:id==='orc'?-.29:id==='orc_v2'?-.27:id==='archer_v2'?.48:id==='archer'?1.01:(id==='rat'||id==='rat_v2')?-.62: id.startsWith("boss")
+      spin=id==='troll_v2'?.16:id==='troll'?.32:id==='orc'?-.29:id==='orc_v2'?-.27:id==='archer_v2'?.48:id==='archer'?1.01:(id==='rat'||id==='rat_v2')?-.62: id.startsWith("boss")
         ? -0.21
         : selection === 2
           ? 0.18
@@ -12265,13 +12275,13 @@ function frameMenu(gallery){
  if(wide)x0=panel.right+8
  else y1=panel.top-7
  const zoomed=gallery&&portrait, boss=selection===0, hero=selection>=1&&selection<=5
- const spanX=zoomed?1.87:boss?4.66:hero?3.65:selection===13?5.72:selection===12?4.99:selection===15?4.96:selection===14?5.66:4.18
+ const spanX=zoomed?1.87:boss?4.66:hero?3.65:selection===13?5.72:selection===12?4.99:selection===15?6.08:selection===14?5.66:4.18
  const spanY=zoomed?1.82:boss?3.99:hero?3.49:selection>=12?4.19:3.67
  const scale=Math.max(spanX/Math.max(1,x1-x0),spanY/Math.max(1,y1-y0))
  const cx=(x0+x1)/2-screen.left,cy=(y0+y1)/2-screen.top
  const aim=zoomed?(boss?.78:hero?.58:.32):hero?-.115:-.065
  Object.assign(lens,{left:-cx*scale,right:(screen.width-cx)*scale,top:cy*scale+aim,bottom:(cy-screen.height)*scale+aim})
- if(gallery&&selection===14&&!portrait)rememberTrollView(aim)
+ if(gallery&&(selection===14||selection===15)&&!portrait)rememberTrollView(aim)
  lens.updateProjectionMatrix()
  return true
 }
@@ -12280,7 +12290,7 @@ if(!frameMenu(true)){
       let a = innerWidth / innerHeight,
         h = Math.max(
           selection>=12?2.18:1.92,
-          (selection >= 1 && selection <= 5 ? 1.68 : selection===13?2.86:selection===12?2.5:selection===15?2.48:selection===14?2.83:2.28) / a,
+          (selection >= 1 && selection <= 5 ? 1.68 : selection===13?2.86:selection===12?2.5:selection===15?3.04:selection===14?2.83:2.28) / a,
         );
       if (portrait) {
         h = Math.max(0.99, 0.88 / a);
@@ -12296,7 +12306,7 @@ if(!frameMenu(true)){
       } else
         Object.assign(lens, { left: -h * a, right: h * a, top: h, bottom: -h });
       lens.updateProjectionMatrix();};
-      if(selection===14&&!portrait){
+      if((selection===14||selection===15)&&!portrait){
  if(!touchUI.matches)rememberTrollView(0)
  frameTroll(t-showTime)
 }
