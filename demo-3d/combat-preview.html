@@ -492,7 +492,7 @@
     <canvas id="map" width="200" height="120"></canvas
     ><button id="skill"></button
     ><button id="openPack" data-t="Sac · I|Bag · I"></button
-    ><button id="menu">☰</button>
+    ><button id="menu" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 4H18M2 10H18M2 16H18" stroke="currentColor" stroke-width="2"/></svg></button>
     <div id="help"></div>
     <div id="pad"><div id="nub"></div></div>
     <div id="actions">
@@ -515,7 +515,7 @@
           <small id="packSub"></small>
           <h2 id="packTitle"></h2>
         </div>
-        <button id="closePack" aria-label="Retour / Back">✕</button>
+        <button id="closePack" aria-label="Retour / Back"><svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3L17 17M17 3L3 17" stroke="currentColor" stroke-width="2"/></svg></button>
       </header>
       <div id="packStats"></div>
       <div id="tabs">
@@ -1024,6 +1024,14 @@ nav button,#back{height:40px;min-width:44px}
     <button lang="fr" aria-label="Français">FR</button
     ><button lang="en" aria-label="English">EN</button>
   </nav>
+  <style>
+#folio .boon{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 10px;text-align:left;text-transform:none;letter-spacing:normal;line-height:1.35}
+#folio .boon b{color:#f2c88a;font-size:15px}
+#folio .boon span{color:#d9e2eb;font-size:14px;text-align:right}
+#folio button.boon{background:linear-gradient(105deg,#302338,#131927);border:1px solid #99764d}
+#folio .boon:focus-visible,#folio button.boon:hover{border-color:#f4cc8b;background:#352937}
+#extraPanel p{margin:5px 0 9px;color:#ddb77f}
+</style>
   <script src="occlusion.js"></script>
   <script src="sculpt.js"></script>
   <script src="world.js"></script>
@@ -8509,20 +8517,139 @@ if (hem && o.vocation === 0) {
       ctx,
       sound = false,
       beat = 0;
-    const tree = [
-      [
-        "Vitalité · +10 PV|Vitality · +10 HP",
-        "Alchimie · potions +8|Alchemy · potions +8",
-      ],
-      [
-        "Puissance · +2 attaque|Power · +2 attack",
-        "Saignée · +2 PV par victime|Bloodletter · +2 HP per kill",
-      ],
-      [
-        "Robustesse · +2 défense|Toughness · +2 defense",
-        "Esquive · +8 %|Evasion · +8%",
-      ],
-    ];
+    // Inventory uses stable indices. Upgrade a worn item in place, leaving other slots intact.
+    function mergeKey(a) {
+      if (!a || a.legend || a.legendary || !slots[a.kind]) return null;
+      if (a.tier >= slots[a.kind].at(-1).length-1 && a.ench >= 99) return null;
+      return [a.kind,a.tier,a.ench||0,a.perk||''].join('/');
+    }
+    function copies(a){
+      const key=mergeKey(a);
+      return key ? bag.items.filter(it=>mergeKey(it)===key).length : 0;
+    }
+    function fuse(){
+      let last=null, count=0;
+      for (;;) {
+        const groups=new Map();
+        bag.items.forEach((a,i)=>{
+          const key=mergeKey(a);
+          if(!key)return;
+          if(!groups.has(key))groups.set(key,[]);
+          groups.get(key).push(i);
+        });
+        const ids=[...groups.values()].find(g=>g.length>=3);
+        if(!ids)break;
+        const worn=bag.worn[bag.items[ids[0]].kind];
+        const spares=ids.filter(i=>i!==worn);
+        const keep=spares.length>=3?spares.pop():worn;
+        last=bag.items[keep];
+        bag.items[spares[0]]=bag.items[spares[1]]=null;
+        if(last.tier<slots[last.kind].at(-1).length-1)last.tier++;
+        else last.ench=(last.ench||0)+1;
+        count++;
+      }
+      if(!count)return '';
+      appearance();
+      toneFX(530,.36,.08,1060);
+      bag.fusion={item:{...last},count};
+      return fusionLabel();
+    }
+    function fusionLabel(){
+      const f=bag.fusion;
+      return f?tr('Fusion|Fusion')+(f.count>1?' ×'+f.count:'')+' · '+itemName(f.item):'';
+    }
+    const boons={
+      vitality:[3,'Vitalité|Vitality','+10 PV max et soin complet|+10 max HP and full heal'],
+      power:[3,'Puissance|Power','+2 attaque|+2 attack'],
+      guard:[3,'Robustesse|Toughness','+2 défense|+2 defense'],
+      alchemy:[2,'Alchimie|Alchemy','Potions +8 PV|Potions heal 8 more HP'],
+      blood:[2,'Saignée|Bloodletter','+2 PV par ennemi tué|+2 HP per kill'],
+      evasive:[2,'Esquive|Evasion','+8 % de chances d’éviter un coup|+8% dodge chance',4],
+      pierce:[2,'Brise-armure|Sunder','Ignore 2 points de défense|Ignore 2 defense'],
+      iron:[2,'Peau de fer|Iron Skin','+3 défense et +5 PV max|+3 defense and +5 max HP'],
+      hardy:[1,'Endurance|Hardy','+20 PV max et soin complet|+20 max HP and full heal'],
+      leech:[.4,'Vampire|Vampire','+1 PV par coup porté|+1 HP per hit',2],
+      slayer:[.4,'Tueur de géants|Giant Slayer','Dégâts bonus de 4 % des PV max de la cible|Bonus damage of 4% of target max HP',5],
+      antidote:[2,'Antidote|Antidote','Poison et brûlure durent 2 s de moins|Poison and burn last 2s less',1]
+    };
+    function talents(){
+      const s=stage();
+      if(!s.owned){
+        s.owned={};
+        ['vitality','power','guard','alchemy','blood','evasive'].forEach((id,i)=>{
+          if(s.tree[i%3]>(i<3?0:1))s.owned[id]=1;
+        });
+      }
+      return s.owned;
+    }
+    const talent=id=>talents()[id]||0;
+    function offer(){
+      const s=stage();
+      if(!s.points || s.offer)return;
+      let pool=Object.keys(boons).filter(id=>talent(id)<(boons[id][3]||Infinity));
+      s.offer=[];
+      while(s.offer.length<3){
+        let r=Math.random()*pool.reduce((sum,id)=>sum+boons[id][0],0);
+        const i=pool.findIndex(id=>(r-=boons[id][0])<=0);
+        s.offer.push(pool.splice(i,1)[0]);
+      }
+    }
+    function learnBoon(id){
+      const s=stage();
+      if(!s.points||!s.offer?.includes(id))return;
+      talents()[id]=talent(id)+1;
+      if(id==='vitality'||id==='hardy')hp=limit();
+      if(id==='iron')hp=Math.min(limit(),hp+5);
+      s.points--;s.offer=null;offer();
+      toneFX(390,.45,.08,750);saveRun();
+    }
+    function talentPanel(){
+      const s=stage();offer();
+      let out=s.points?'<p>'+tr('Choisis un talent|Pick a talent')+' · '+s.points+'</p>':'';
+      for(const id of s.offer||[]){
+        const [,name,info]=boons[id];
+        out+='<button class="goods boon" data-learn="'+id+'"><b>'+tr(name)+'</b><span>'+tr(info)+'</span></button>';
+      }
+      const chosen=Object.entries(talents());
+      if(!chosen.length&&!s.points)return tr('Trois talents au choix au prochain niveau.|Choose one of three talents next level.');
+      if(chosen.length)out+='<p>'+tr('Talents acquis|Learned talents')+'</p>';
+      return out+chosen.map(([id,n])=>'<div class="boon"><b>'+tr(boons[id][1])+' ×'+n+'</b><span>'+tr(boons[id][2])+'</span></div>').join('');
+    }
+    const charms={
+      venom:['Venin|Venom','Poison · 2 dégâts/s pendant 3 s|Poison · 2 damage/s for 3s',3,2],
+      ember:['Braise|Ember','Brûlure · 3 dégâts/s pendant 3 s|Burn · 3 damage/s for 3s',3,3],
+      serrate:['Dentelé|Serrated','Saignement · 2 dégâts/s pendant 4 s|Bleed · 2 damage/s for 4s',4,2],
+      sap:['Affaiblissement|Sapping','Attaque ennemie −2 pendant 3 s|Enemy attack −2 for 3s',3,0],
+      vigor:['Vigueur|Vigor','+15 PV max|+15 max HP'],
+      fury:['Fureur|Fury','+3 attaque|+3 attack'],
+      guard:['Garde|Guard','+3 défense|+3 defense'],
+      swift:['Vivacité|Swift','+10 % esquive|+10% dodge'],
+      savage:['Sauvage|Savage','+8 % critique|+8% critical chance']
+    };
+    const hasCharm=id=>wearing('charm')?.charmId===id;
+    function rollCharm(){
+      const ids=Object.keys(charms);
+      return {kind:'charm',charmId:ids[Math.floor(Math.random()*ids.length)],tier:0,ench:0};
+    }
+    function markEnemy(u){
+      const id=wearing('charm')?.charmId,info=charms[id];
+      if(!info?.[2])return;
+      const dots=u.m.status3D??={};
+      dots[id]={left:info[2],tick:dots[id]?.tick??1};
+    }
+    function tickEnemy(u,dt){
+      const dots=u.m.status3D;
+      if(!dots)return;
+      for(const [id,state] of Object.entries(dots)){
+        state.tick-=dt;
+        if(state.tick<=0){
+          state.tick+=1;
+          u.m.life=u.hp=Math.max(0,u.hp-charms[id][3]);
+          if(!--state.left)delete dots[id];
+        }
+      }
+      if(!Object.keys(dots).length)delete u.m.status3D;
+    }
     const progress = () => ({
       level: 1,
       xp: 0,
@@ -8531,7 +8658,7 @@ if (hem && o.vocation === 0) {
       tree: [0, 0, 0],
     });
     const stage = () => (bag.progress ??= progress());
-    const branch = (i) => stage().tree[i];
+
     function earn(m) {
       if (duel) return;
       const s = stage();
@@ -8540,7 +8667,7 @@ if (hem && o.vocation === 0) {
         s.xp -= s.next;
         s.level++;
         s.next = Math.round(1.6 * s.next);
-        s.points++;
+        s.points++;offer();
         toneFX(440, 0.5, 0.11, 880);
         msg(
           "Niveau " +
@@ -8770,39 +8897,35 @@ if (hem && o.vocation === 0) {
         ) < 1.65
       );
     }
+    const sellPrice=a=>a.kind==="charm"?30:8+4*power(a);
     function stock() {
-      let tier = Math.min(3, 1 + Math.floor(G.depth / 8));
-      return [
-        [8, 0],
-        [14, 1],
-        [
-          15 + 5 * tier,
-          2,
-          { kind: "weapon", tier, ench: Math.floor(G.depth / 8) },
-        ],
-        [
-          18 + 4 * tier,
-          3,
-          {
-            kind: "armor",
-            tier: Math.min(2, tier),
-            ench: Math.floor(G.depth / 9),
-          },
-        ],
-      ];
+      const shop=G.merchant;
+      if(!shop.goods){
+        shop.potions=1+Math.floor(Math.random()*10);
+        shop.goods=[];
+        const n=6+Math.floor(Math.random()*4);
+        for(let j=0;j<n;j++){
+          const kind=Object.keys(slots)[Math.floor(Math.random()*5)];
+          const maxTier=slots[kind].at(-1).length-1;
+          const tier=Math.min(maxTier,Math.floor(Math.random()*(1+Math.floor(G.depth/3)+(kind==='weapon'?1:0))));
+          const ench=tier===maxTier&&G.depth>6?Math.max(0,Math.floor((G.depth-6)/3)+Math.floor(Math.random()*3)-1):0;
+          shop.goods.push(Math.random()<.08?rollCharm():{kind,tier,ench});
+        }
+      }
+      return [[14+2*G.depth,0],[14,1],...shop.goods.map((a,i)=>[a.kind==="charm"?70+4*G.depth:18+7*power(a),i+2,a])];
     }
     function buy(i) {
       if (!nearShop()) return;
       let [price, k, a] = stock()[i],
         shop = G.merchant;
       if (
-        bag.gold < price ||
+        (!k&&!shop.potions)||bag.gold < price ||
         (a && shop["sold" + k]) ||
         (k === 1 && hp >= limit())
       )
         return;
       bag.gold -= price;
-      if (!k) bag.potions++;
+      if (!k){bag.potions++;shop.potions--;}
       else if (k === 1) hp = limit();
       else {
         shop["sold" + k] = true;
@@ -8839,34 +8962,7 @@ if (hem && o.vocation === 0) {
       $("#talents").textContent =
         tr("Talents|Talents") + (s.points ? " +" + s.points : "");
       if (page === "quest") panel.innerHTML = questText();
-      if (page === "tree") {
-        panel.innerHTML =
-          "<div>" +
-          tr("Points disponibles|Available points") +
-          " · " +
-          s.points +
-          "</div>" +
-          tree
-            .map(
-              (pair, i) =>
-                '<div class="branch">' +
-                pair
-                  .map(
-                    (text, n) =>
-                      '<button data-learn="' +
-                      i +
-                      '" ' +
-                      (s.tree[i] !== n || !s.points ? "disabled" : "") +
-                      ">" +
-                      (s.tree[i] > n ? "✓ " : n ? "↳ " : "") +
-                      tr(text) +
-                      "</button>",
-                  )
-                  .join("") +
-                "</div>",
-            )
-            .join("");
-      }
+      if(page==="tree")panel.innerHTML=talentPanel();
       if (page === "shop") {
         panel.innerHTML = nearShop()
           ? stock()
@@ -8875,17 +8971,17 @@ if (hem && o.vocation === 0) {
                   '<button class="goods" data-buy="' +
                   i +
                   '" ' +
-                  (bag.gold < cost ||
+                  ((!i&&!G.merchant.potions)||bag.gold < cost ||
                   (a && G.merchant["sold" + i]) ||
                   (i === 1 && hp >= limit())
                     ? "disabled"
                     : "") +
                   ">" +
                   (a
-                    ? itemName(a)
+                    ? itemName(a)+(a.kind==="charm"?" · "+tr(charms[a.charmId][1]):"")
                     : i
                       ? tr("Soin complet|Full heal")
-                      : tr("Potion|Potion")) +
+                      : tr("Potion|Potion")+" ×"+G.merchant.potions) +
                   " · " +
                   (a && G.merchant["sold" + i]
                     ? tr("Vendu|Sold")
@@ -8900,7 +8996,7 @@ if (hem && o.vocation === 0) {
       $("#drink").textContent =
         tr("Potion|Potion") +
         " +" +
-        (branch(0) > 1 ? 20 : 12) +
+        (12+8*talent("alchemy")) +
         " × " +
         bag.potions;
     }
@@ -8917,14 +9013,8 @@ if (hem && o.vocation === 0) {
       $("#extraPanel").onclick = (e) => {
         if (e.target.dataset.choice !== undefined)
           decide(+e.target.dataset.choice);
-        let { learn, buy: index } = e.target.dataset,
-          s = stage();
-        if (learn !== undefined && s.points > 0 && s.tree[learn] < 2) {
-          s.points--;
-          s.tree[learn]++;
-          if (learn === "0" && s.tree[0] === 1) hp = limit();
-          toneFX(390, 0.45, 0.08, 750);
-        }
+        const {learn,buy:index}=e.target.closest('button')?.dataset||{};
+        if(learn){learnBoon(learn);$("#extraPanel").scrollTop=0;}
         if (index !== undefined) buy(Number(index));
         renderBag();
       };
@@ -8999,10 +9089,11 @@ if (hem && o.vocation === 0) {
       return { role, gold: 0, potions: 1, items: [], worn: {} };
     }
     bag = fresh();
-    const limit = () => classes[bag.role][2] + (branch(0) ? 10 : 0),
+    const limit = () => classes[bag.role][2] + 10*talent("vitality")+5*talent("iron")+20*talent("hardy")+(hasCharm("vigor")?15:0),
       wearing = (k) => bag.items[bag.worn[k]],
       rank = (a) => (a.legend ? 3 : Math.min(3, a.tier + (a.ench > 0 ? 1 : 0)));
     function power(a) {
+      if(a?.kind==="charm")return 0;
       return a
         ? (a.perk === "ward" ? 3 : 0) +
             slots[a.kind].at(-1)[a.tier] +
@@ -9013,10 +9104,10 @@ if (hem && o.vocation === 0) {
       blade +
       power(wearing("weapon")) +
       [0, -1, 2, 1, 3][bag.role] +
-      (branch(1) ? 2 : 0);
+      2*talent("power")+(hasCharm("fury")?3:0);
     function defense() {
       return (
-        (branch(2) ? 2 : 0) +
+        2*talent("guard")+3*talent("iron")+(hasCharm("guard")?3:0) +
         (bag.role === 1 ? 3 : 0) +
         ["armor", "helmet", "shield", "boots"].reduce(
           (n, k) => n + power(wearing(k)),
@@ -9136,6 +9227,7 @@ if (hem && o.vocation === 0) {
       ],
     };
     function itemName(a) {
+      if(a.kind==="charm")return tr(charms[a.charmId][0]);
       if (a.legend) return a.legend + (a.ench ? " +" + a.ench : "");
       return (
         tr(
@@ -10178,22 +10270,23 @@ if (hem && o.vocation === 0) {
         bag.potions++;
         return tr("Potion +1|Potion +1");
       }
-      if (!slots[a.kind]) return "";
+      if (!slots[a.kind]&&a.kind!=="charm") return "";
       const it = {
-          kind: a.kind,
-          tier: a.tier,
+          kind: a.kind, charmId:a.charmId,
+          tier: a.tier??0,
           ench: a.ench || 0,
-          legend: a.legend,
+          legend: a.legend, legendary:a.legendary,
           perk: a.perk,
         },
         i = bag.items.push(it) - 1;
       const auto = !wearing(it.kind);
       if (auto) {
         bag.worn[it.kind] = i;
+        if(it.charmId==="vigor")hp=Math.min(limit(),hp+15);
         appearance();
       }
       focusKind = it.kind;
-      return itemName(it) + (auto ? tr(" · équipé| · equipped") : "");
+      return fuse() || itemName(it) + (auto ? tr(" · équipé| · equipped") : "");
     }
     function seedLoot() {
       ground = [];
@@ -10240,7 +10333,7 @@ if (hem && o.vocation === 0) {
     function drink() {
       if (!started || won || dead || hp >= limit() || !bag.potions) return;
       bag.potions--;
-      hp = Math.min(limit(), hp + (branch(0) > 1 ? 20 : 12));
+      hp = Math.min(limit(), hp + (12+8*talent("alchemy")));
       burst(hero.position, true);
       if (paused) renderBag();
     }
@@ -10349,7 +10442,7 @@ function skillHUD() {
       block = false;
       $("#pack").hidden = !on;
       if (on) {
-        page = nearEvent && !duel ? "quest" : "gear";
+        page = nearEvent && !duel ? "quest" : stage().points?"tree":"gear";
         renderBag();
         $("#closePack").focus();
       } else {
@@ -10371,7 +10464,7 @@ function skillHUD() {
       ]
         .map(([k, v]) => "<div>" + tr(k) + "<strong>" + v + "</strong></div>")
         .join("");
-      $("#slots").innerHTML = Object.entries(slots)
+      $("#slots").innerHTML = Object.entries({...slots,charm:["Charme|Charm"]})
         .map(([k, list]) => {
           const a = wearing(k),
             count = bag.items.filter((o) => o && o.kind === k).length;
@@ -10407,7 +10500,7 @@ function skillHUD() {
               '">' +
               itemName(a) +
               "</b><small>" +
-              (a.perk
+              (a.kind==="charm"?tr(charms[a.charmId][1]):a.perk
                 ? tr(
                     {
                       blood: "Vol de vie +2|Life steal +2",
@@ -10416,10 +10509,11 @@ function skillHUD() {
                     }[a.perk],
                   )
                 : tr(rarity[rank(a)])) +
-              " · +" +
+              (a.kind==="charm"?"":" · +" +
               power(a) +
               " " +
               tr(a.kind === "weapon" ? "attaque|attack" : "défense|defense") +
+              (copies(a)?" · "+tr("Fusion |Merge ")+copies(a)+"/3":"")) +
               (diff ? " (" + (diff > 0 ? "+" : "") + diff + ")" : "") +
               '</small></div><div><button data-equip="' +
               i +
@@ -10428,11 +10522,11 @@ function skillHUD() {
               ">" +
               tr(a === w ? "Équipé|Worn" : "Équiper|Equip") +
               "</button> " +
-              (a === w
+              (a===w&&a.kind==="charm"?"":a === w
                 ? '<button data-forge="' +
                   i +
                   '" ' +
-                  (bag.gold < cost ? "disabled" : "") +
+                  (bag.gold < cost||a.ench>=99 ? "disabled" : "") +
                   ">" +
                   tr("Forger|Forge") +
                   " · " +
@@ -10443,7 +10537,7 @@ function skillHUD() {
                   '">' +
                   tr("Vendre|Sell") +
                   " · " +
-                  (3 + power(a)) +
+                  sellPrice(a) +
                   "</button>") +
               "</div></article>"
             );
@@ -10469,11 +10563,16 @@ function skillHUD() {
         );
       journal();
       panelTip();
+      if(page==="gear"||(page==="shop"&&nearShop())){
+        const label=fusionLabel();
+        if(label)$("#packInfo").textContent=label;
+        else if(page==="gear")$("#packInfo").textContent=tr("3 pièces identiques fusionnent, équipement porté compris.|3 matching pieces merge, including worn gear.");
+      }
     }
     function panelTip() {
       if (page === "tree")
         $("#packInfo").textContent = tr(
-          "1 point par niveau. Débloque chaque branche de gauche à droite.|1 point per level. Unlock each branch from left to right.",
+          "Un choix par niveau. Les bonus se cumulent.|One choice per level. Bonuses stack.",
         );
       if (page === "quest") $("#packInfo").textContent = "";
       if (page === "shop")
@@ -10490,23 +10589,23 @@ function skillHUD() {
         $("#invList").scrollTop = 0;
       }
       if (d.equip != null) {
-        bag.worn[focusKind] = Number(d.equip);
+        bag.worn[focusKind] = Number(d.equip);hp=Math.min(limit(),hp);
         appearance();
       }
       if (d.sell != null) {
         let a = bag.items[d.sell];
         if (a && wearing(a.kind) !== a) {
-          bag.gold += 3 + power(a);
+          bag.gold += sellPrice(a);
           bag.items[d.sell] = null;
         }
       }
       if (d.forge != null) {
         let a = bag.items[d.forge],
           cost = 12 + 8 * a.ench + a.tier * 6;
-        if (bag.gold >= cost) {
+        if (bag.gold >= cost && a.ench<99 && a.kind!=="charm") {
           bag.gold -= cost;
           a.ench++;
-          appearance();
+          if(!fuse())appearance();
         }
       }
       renderBag();
@@ -10585,7 +10684,7 @@ function skillHUD() {
       G.player.x = Math.round(a.x);
       G.player.y = Math.round(a.z);
       level(a.depth, "load");
-      hero.position.set(a.x, 0, a.z);
+      hero.position.set(a.x, 0, a.z);fuse();offer();
       launch();
       mapDraw();
     }
@@ -11517,13 +11616,14 @@ function skillHUD() {
       }
       if (
         Math.random() <
-        (bag.role === 2 ? 0.08 : 0) + (branch(2) > 1 ? 0.08 : 0)
+        (bag.role === 2 ? 0.08 : 0) + (.08*talent("evasive")+(hasCharm("swift")?.10:0))
       ) {
         msg("Évité|Evaded");
         return;
       }
       hero.impact=1;
  const brutal=u.m.eliteCrit>0&&Math.random()<u.m.eliteCrit
+ if(u.m.status3D?.sap)damage=Math.max(1,damage-2);
  if(brutal)damage*=2
  if(u.m.eliteLeech)healFoe(u,Math.min(u.m.eliteLeech,Math.ceil(damage*.4)))
  
@@ -11540,7 +11640,7 @@ function skillHUD() {
       );
       if (ailments[status]) {
         afflictions[status] = {
-          time: ailments[status][2],
+          time: ailments[status][2]-(status==="slow"?0:2*talent("antidote")),
           tick: afflictions[status]?.tick ?? 1,
         };
         msg(ailments[status][0]);
@@ -11636,13 +11736,14 @@ function foeLabel(u){
  const m=u.m,entry=collection.find(([id])=>id===entSpriteId(m))
  const name=tr(entry?.[1]||foeNames[m.name.replace(/^elite /,'')]||m.name)
  const badge=traits[m.eliteSkill]
- return name+(badge?' · '+tr(badge):'')+' · '+u.hp+'/'+u.max
+ const effects=Object.keys(m.status3D||{}).map(id=>tr(charms[id][0]));
+ return name+(effects.length?' · '+effects.join(' '):'')+(badge?' · '+tr(badge):'')+' · '+u.hp+'/'+u.max
 }
 function healFoe(u,n){
  if(!u.m.slain&&u.hp>0) u.m.life=u.hp=Math.min(u.max,u.hp+n)
 }
 function mend(u,visible,dt){
- if(!u.stats.regen||u.hp>=u.max||u.m.slain||(u.m.boss&&visible)){
+ if(Object.keys(u.m.status3D||{}).some(id=>charms[id][3])||!u.stats.regen||u.hp>=u.max||u.m.slain||(u.m.boss&&visible)){
   u.mendTime=0
   return
  }
@@ -11654,9 +11755,9 @@ function mend(u,visible,dt){
  }
 }
 function strikeDamage(u,raw){
- const armor=u.stats.armor*(bag.role===4?.5:1)
+ const armor=Math.max(0,u.stats.armor-2*talent("pierce"))*(bag.role===4?.5:1)
  const reduced=Math.max(1,Math.round(raw-armor),Math.round(u.max*.03))
- return reduced*(bag.role===2&&(buff>0||Math.random()<.1)?2:1)
+ return (reduced+Math.floor(.04*talent("slayer")*u.max))*((bag.role===2&&(buff>0||Math.random()<.1))||(hasCharm("savage")&&Math.random()<.08)?2:1)
 }
 
 function scheme(u, d) {
@@ -11804,6 +11905,30 @@ function scheme(u, d) {
     }
 
     let victory = 0;
+    function defeat(u){const {m,warn}=u;
+            m.slain = true;
+            u.fall = 0.55;
+            warn.visible = false;
+            earn(m);
+            hp = Math.min(
+              limit(),
+              hp + (m.boss ? 35 : 6) + 2*talent("blood"),
+            );
+            if (m.boss) {
+              if (!duel) {
+                bag.gold += 10 + G.depth;
+                bag.potions++;
+              }
+              if (duel || G.depth === 40) victory = 0.72;
+              else {
+                msg(
+                  "Boss vaincu · rejoins l’escalier doré|Boss defeated · take the gold stairs",
+                );
+                saveRun();
+              }
+            }
+            mapDraw();
+    }
     function update(dt, t) {
       abilities(dt);
       if (statusTick(dt)) return;
@@ -11898,6 +12023,7 @@ function scheme(u, d) {
           los(X, Z, Math.round(o.position.x), Math.round(o.position.z));
         o.visible = shadow.visible = visible;
         warn.visible = false;
+        tickEnemy(u,dt);if(!u.hp){defeat(u);continue;}
         mend(u,visible,dt);
 if(!visible&&!u.pending) {
           u.wind = 0;
@@ -11929,35 +12055,14 @@ if(!visible&&!u.pending) {
  m.life=u.hp;u.mendTime=0;
  u.next = null;
           u.stun = Math.max(u.stun, m.boss ? 0 : hard ? 0.46 : 0.13);
-          if (wearing("weapon")?.perk === "blood")
-            hp = Math.min(limit(), hp + 2);
+          if(u.hp)markEnemy(u);
+          hp=Math.min(limit(),hp+talent("leech")+(wearing("weapon")?.perk==="blood"?2:0));
           u.pending = 0;
           u.hard = false;
           if (hard && !m.boss) u.wind = 0;
           move(o, (-dx * 0.12) / Math.max(1, d), (-dz * 0.12) / Math.max(1, d));
           if (u.hp <= 0) {
-            m.slain = true;
-            u.fall = 0.55;
-            warn.visible = false;
-            earn(m);
-            hp = Math.min(
-              limit(),
-              hp + (m.boss ? 35 : 6) + (branch(1) > 1 ? 2 : 0),
-            );
-            if (m.boss) {
-              if (!duel) {
-                bag.gold += 10 + G.depth;
-                bag.potions++;
-              }
-              if (duel || G.depth === 40) victory = 0.72;
-              else {
-                msg(
-                  "Boss vaincu · rejoins l’escalier doré|Boss defeated · take the gold stairs",
-                );
-                saveRun();
-              }
-            }
-            mapDraw();
+            defeat(u);
             continue;
           }
         }
@@ -12022,7 +12127,7 @@ if(!visible&&!u.pending) {
           bag.gold += coins;
           let kind = Object.keys(slots)[Math.floor(Math.random() * 5)];
           let gift = take(
-            Math.random() < 0.6
+            Math.random()<.04?rollCharm():Math.random() < 0.6
               ? {
                   kind,
                   tier: Math.min(
