@@ -522,7 +522,6 @@
         <button data-tab="gear" data-t="Objets|Gear"></button
         ><button data-tab="tree" id="talents"></button
         ><button data-tab="shop" data-t="Marchand|Shop"></button
-        ><button data-tab="quest" data-t="Quête|Quest"></button
         ><button class="audioToggle"></button>
       </div>
       <div id="extraPanel" hidden></div>
@@ -941,7 +940,7 @@ nav button,#back{height:40px;min-width:44px}
 #folio #extraPanel,#folio #loadout{flex:1;max-height:none;min-width:0;min-height:0}
 #folio #invList,#folio #slots{max-height:none}#folio #slots{grid-auto-rows:max-content}#folio #slots button{height:auto;line-height:1.2}
 #folio #tabs button{font-size:clamp(10px,2.8vw,12px);padding:3px 1px;letter-spacing:0;white-space:normal;text-transform:none}
-#tabs{display:grid;grid-template-columns:1fr 1.2fr 1.1fr 1.35fr .88fr;gap:3px}
+#tabs{display:grid;grid-template-columns:1fr 1.2fr 1.2fr .88fr;gap:3px}
 #folio #loadout{grid-template-columns:minmax(0,36%) minmax(0,1fr)}
 #slots button,#invList article{overflow-wrap:anywhere}
 #folio #packStats strong{font-size:15px}
@@ -8946,14 +8945,12 @@ if (hem && o.vocation === 0) {
           gear: "Équipement|Equipment",
           tree: "Talents|Talents",
           shop: "Marchand|Merchant",
-          quest: "Quête|Quest",
         }[page],
       );
       for (let b of document.querySelectorAll("[data-tab]"))
         b.setAttribute("aria-pressed", page === b.dataset.tab);
       $("#talents").textContent =
         tr("Talents|Talents") + (s.points ? " +" + s.points : "");
-      if (page === "quest") panel.innerHTML = questText();
       if(page==="tree")panel.innerHTML=talentPanel();
       if (page === "shop") {
         panel.innerHTML = nearShop()
@@ -9003,8 +9000,6 @@ if (hem && o.vocation === 0) {
         }
       };
       $("#extraPanel").onclick = (e) => {
-        if (e.target.dataset.choice !== undefined)
-          decide(+e.target.dataset.choice);
         const {learn,buy:index}=e.target.closest('button')?.dataset||{};
         if(learn){learnBoon(learn);$("#extraPanel").scrollTop=0;}
         if (index !== undefined) buy(Number(index));
@@ -10811,7 +10806,7 @@ function skillHUD() {
       block = false;
       $("#pack").hidden = !on;
       if (on) {
-        page = nearEvent && !duel ? "quest" : stage().points?"tree":"gear";
+        page = stage().points?"tree":"gear";
         renderBag();
         $("#closePack").focus();
       } else {
@@ -10935,7 +10930,6 @@ function skillHUD() {
         $("#packInfo").textContent = tr(
           "Un choix par niveau. Les bonus se cumulent.|One choice per level. Bonuses stack.",
         );
-      if (page === "quest") $("#packInfo").textContent = "";
       if (page === "shop")
         $("#packInfo").textContent = tr(
           "Le marchand apparaît tous les 4 étages, sauf au dernier.|Merchant every 4 floors except the final floor.",
@@ -11007,7 +11001,6 @@ function skillHUD() {
       }
     }
     function launch() {
-      showQuest();
       mapDraw();
       page = "gear";
       $("#ui").classList.remove("camOpen");
@@ -11038,8 +11031,17 @@ function skillHUD() {
       duel = false;
       origin = a.origin;
       blade = a.blade;
-      runSeed = a.runSeed;
+      runSeed = a.runSeed || {};
       G.levels = a.levels;
+      // Keep breached rooms accessible in legacy saves, seal unused pockets.
+      for (const key of Object.keys(runSeed)) {
+        if (!/^q[0-9]+$/.test(key)) continue;
+        const old = runSeed[key], map = G.levels[key.slice(1)]?.map;
+        if (map && old?.door && !old.opened && !map[old.door[1]]?.[old.door[0]]) {
+          for (const [x,z] of old.cells || []) if (map[z]?.[x] === 1) map[z][x] = 0;
+        }
+        delete runSeed[key];
+      }
       for (let l of Object.values(G.levels))
         l.bossEnt = l.ents.find((m) => m.boss);
       hp = a.hp;
@@ -11078,199 +11080,6 @@ function skillHUD() {
       launch();
       if (!duel && !checkpoint) saveRun();
     }
-    let tale,
-      altar,
-      sigil,
-      cache,
-      nearEvent = false;
-    const events = [
-      [
-        "La source des oubliés|Forgotten spring",
-        "Soin complet|Full heal",
-        "2 potions|2 potions",
-      ],
-      ["Le passeur aveugle|The blind ferryman", "35 or|35 gold", "40 XP|40 XP"],
-      [
-        "Les cendres du veilleur|The watcher’s ashes",
-        "1 potion|1 potion",
-        "25 or|25 gold",
-      ],
-    ];
-    function buildQuest(seen) {
-      const dirs = [
-          [1, 0],
-          [-1, 0],
-          [0, 1],
-          [0, -1],
-        ],
-        free = [],
-        sites = [];
-      const wall = ([x, z]) =>
-        x > 0 && x < 49 && z > 0 && z < 29 && !G.map[z][x];
-      for (let key of seen) {
-        let [x, z] = key.split(",").map(Number);
-        if (G.map[z][x] !== 1 || G.feats[z][x]) continue;
-        if (
-          Math.hypot(x - G.player.x, z - G.player.y) > 3 &&
-          ![...G.ents, ...G.items, G.merchant].some(
-            (m) => m?.x === x && m.y === z,
-          )
-        )
-          free.push([x, z]);
-        for (let [a, b] of dirs) {
-          const door = [x + a, z + b],
-            cells = [
-              [2, 0],
-              [2, 1],
-              [3, 0],
-              [3, 1],
-            ].map(([i, j]) => [x + i * a - j * b, z + i * b + j * a]);
-          if (
-            wall(door) &&
-            cells.every(
-              ([u, v]) =>
-                wall([u, v]) && dirs.every(([i, j]) => wall([u + i, v + j])),
-            )
-          )
-            sites.push({ door, cells, entry: [x, z] });
-        }
-      }
-      const site = sites[Math.floor(seed * 719) % sites.length] || {
-        cells: [],
-        opened: true,
-        found: true,
-      };
-      for (let [x, z] of site.cells) G.map[z][x] = 1;
-      return {
-        ...site,
-        altar: free[Math.floor(seed * 271) % free.length] || [
-          G.player.x,
-          G.player.y,
-        ],
-        event: Math.floor(seed * 57) % 3,
-      };
-    }
-    const atPoint = (a, x, z) => a && a[0] === x && a[1] === z;
-    function questScene() {
-      nearEvent = false;
-      function mark(pt, y, c) {
-        if (!pt) return;
-        let [x, z] = pt,
-          g = new T.OctahedronGeometry(0.22);
-        g.userData.temporary = true;
-        let o = mesh(
-          g,
-          new T.MeshBasicMaterial({ color: c }),
-          x,
-          y,
-          z,
-          1,
-          1.65,
-          1,
-        );
-        let ring = flat(loopGeo, c, x, z, 0.42, 0.85);
-        o.attach(ring);
-        return o;
-      }
-      altar = mark(tale.altar, 0.63, 0xe284ff);
-      sigil = mark(tale.door, 1.94, 0xff853c);
-      cache = mark(tale.cells[3], 0.5, 0xffd477);
-      showQuest();
-    }
-    function showQuest() {
-      altar.visible = !duel && !tale.choice;
-      if (sigil) sigil.visible = !duel && !tale.opened;
-      if (cache) cache.visible = !duel && tale.opened && !tale.found;
-    }
-    function nearMark(pt, d = 1.22) {
-      return (
-        pt && Math.hypot(hero.position.x - pt[0], hero.position.z - pt[1]) < d
-      );
-    }
-    function tickQuest(t) {
-      let near = nearMark(tale.altar) && !tale.choice;
-      if (near && !nearEvent) msg("Autel · Sac → Quête|Altar · Bag → Quest");
-      nearEvent = near;
-      altar.rotation.y = t;
-      altar.position.y = 0.65 + 0.07 * Math.sin(t * 3);
-      if (cache?.visible && nearMark(tale.cells[3], 0.78)) {
-        tale.found = true;
-        resolveQuest();
-      }
-    }
-    function resolveQuest() {
-      showQuest();
-      if (tale.found && tale.choice && !tale.claimed) {
-        let k = Math.floor(seed * 157) % 3;
-        const a=prepare(k===0?catalog.makeLegendaryWeapon(G.depth):catalog.makeLegendaryArmor(G.depth,k===1?'armor':'boots'));
-        tale.claimed = a.legend;
-        take(a);
-        burst(hero.position, true);
-        msg(a.legend + "|" + a.legend);
-      } else msg("Quête · 1 / 2|Quest · 1 / 2");
-      mapDraw();
-      saveRun();
-    }
-    function decide(i) {
-      if (duel || tale.choice || !nearMark(tale.altar) || ![0, 1].includes(i))
-        return;
-      tale.choice = i + 1;
-      if (!tale.event) {
-        if (i) bag.potions += 2;
-        else hp = limit();
-      } else if (tale.event === 1) {
-        if (i) earn({ xp: 40 });
-        else bag.gold += 35;
-      } else if (i) bag.gold += 25;
-      else bag.potions++;
-      nearEvent = false;
-      resolveQuest();
-    }
-    function questText() {
-      if (duel)
-        return tr(
-          "Quêtes en expédition seulement.|Quests are available on expeditions.",
-        );
-      let e = events[tale.event],
-        s = '<b style="color:#e7b3ff">' + tr(e[0]) + "</b><p>";
-      s += tale.choice
-        ? "✓ " + tr(e[tale.choice])
-        : nearMark(tale.altar)
-          ? e
-              .slice(1)
-              .map(
-                (a, i) =>
-                  '<button class="goods" data-choice="' +
-                  i +
-                  '">' +
-                  tr(a) +
-                  "</button>",
-              )
-              .join("")
-          : tr(
-              "Rejoins le cristal violet et reviens ici pour choisir une offrande.|Reach the purple crystal and return here to choose an offering.",
-            );
-      s += "</p>";
-      if (tale.door)
-        s += tale.found
-          ? tr("✓ Trésor récupéré|✓ Treasure collected")
-          : tale.opened
-            ? tr(
-                "Ramasse le cristal doré dans la salle secrète.|Collect the golden crystal inside the secret room.",
-              )
-            : tr(
-                "Utilise la frappe lourde au pied du mur marqué en orange sur la carte.|Use a heavy attack at the wall marked in orange on the map.",
-              );
-      return (
-        s +
-        '<p style="color:#ffd48a">' +
-        tr("Récompense légendaire|Legendary reward") +
-        " · " +
-        (tale.claimed || "?") +
-        "</p>"
-      );
-    }
-
     function level(depth, dir = "new") {
       resetFight();
       let kept = dir !== "new" && gear;
@@ -11366,7 +11175,6 @@ function skillHUD() {
       );
       scene.fog = new T.FogExp2(scene.background, 0.033);
       seed = runSeed[depth] ??= Math.random() * 900;
-      tale = runSeed["q" + depth] ??= buildQuest(reach());
       blocks = [];
       const floor = [],
         walls = [],
@@ -11438,13 +11246,6 @@ function skillHUD() {
                 (((G.map[z][x - 1] && G.map[z][x + 1]) ||
                   (G.map[z - 1][x] && G.map[z + 1][x])) &&
                   r > 0.23));
-            if (atPoint(tale.door, x, z)) weak = true;
-            else if (
-              tale.cells.some(
-                ([u, v]) => Math.abs(u - x) + Math.abs(v - z) === 1,
-              )
-            )
-              weak = false;
             blocks.push({ i: walls.length, x, z, h: h + 0.2, scale: 1, weak });
             walls.push([
               x,
@@ -11581,7 +11382,6 @@ function skillHUD() {
       torch = new T.PointLight(tone, 17, 5);
       terrain.add(torch);
       exit = G.bossEnt;
-      questScene();
       arrival =
         dir === "up"
           ? "wait"
@@ -11833,7 +11633,7 @@ function skillHUD() {
       c.clearRect(0, 0, 200, 120);
       G.map.forEach((row, y) =>
         row.forEach((v, x) => {
-          if (v && (tale.opened || !tale.cells.some((a) => atPoint(a, x, y)))) {
+          if (v) {
             c.fillStyle = v === 2 ? "#ffbe45" : v === 3 ? "cyan" : "#625f6e";
             c.fillRect(x * 4, y * 4, 4, 4);
           }
@@ -11848,11 +11648,6 @@ function skillHUD() {
       else if (G.depth < 40) dot(G.player.stairX, G.player.stairY, "#ffe178");
       for (let l of loot)
         if (!l.c.opened && !duel) dot(l.c.x, l.c.y, "#98c9a7");
-      if (!duel) {
-        if (!tale.choice) dot(...tale.altar, "#ea88ff");
-        if (!tale.opened) dot(...tale.door, "#ff8833");
-        else if (!tale.found) dot(...tale.cells[3], "#ffd477");
-      }
       dot(Math.round(hero.position.x), Math.round(hero.position.z), "#fff");
     }
     function finish(win) {
@@ -12315,7 +12110,6 @@ function scheme(u, d) {
       if ($("#openPack").dataset.ready !== ready)
         $("#openPack").dataset.ready = ready;
       if (!duel) {
-        tickQuest(t);
         collect(p, t);
       }
       if (hit && heavy) fracture(p);
@@ -12921,18 +12715,11 @@ $("#label").textContent = tr(collection[selection][1]);
         .filter((b) => !b.broken && Math.hypot(b.x - p.x, b.z - p.z) < 1.43)
         .sort(
           (a, b) =>
-            Number(!!atPoint(tale.door, b.x, b.z)) -
-              Number(!!atPoint(tale.door, a.x, a.z)) ||
             Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z),
         )[0];
       if (!b) return;
       b.broken = true;
       G.map[b.z][b.x] = 1;
-      if (atPoint(tale.door, b.x, b.z)) {
-        tale.opened = true;
-        showQuest();
-        saveRun();
-      }
       burst(new T.Vector3(b.x, 0, b.z));
       mapDraw();
       msg("Brèche ouverte|Wall breached");
