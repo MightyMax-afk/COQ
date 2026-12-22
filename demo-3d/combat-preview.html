@@ -939,7 +939,7 @@ nav button,#back{height:40px;min-width:44px}
 #ui #pad{box-shadow:inset 0 0 0 6px #1518238a}
 #folio{height:min(640px,calc(100dvh - var(--T) - var(--B)));max-height:100%;min-width:0}
 #folio #extraPanel,#folio #loadout{flex:1;max-height:none;min-width:0;min-height:0}
-#folio #invList,#folio #slots{max-height:none}
+#folio #invList,#folio #slots{max-height:none}#folio #slots{grid-auto-rows:max-content}#folio #slots button{height:auto;line-height:1.2}
 #folio #tabs button{font-size:clamp(10px,2.8vw,12px);padding:3px 1px;letter-spacing:0;white-space:normal;text-transform:none}
 #tabs{display:grid;grid-template-columns:1fr 1.2fr 1.1fr 1.35fr .88fr;gap:3px}
 #folio #loadout{grid-template-columns:minmax(0,36%) minmax(0,1fr)}
@@ -8624,13 +8624,12 @@ if (hem && o.vocation === 0) {
       fury:['Fureur|Fury','+3 attaque|+3 attack'],
       guard:['Garde|Guard','+3 défense|+3 defense'],
       swift:['Vivacité|Swift','+10 % esquive|+10% dodge'],
+      focus:['Concentration|Focus','+12 % précision|+12% accuracy'],
+      leech:['Drain|Leeching','+1 PV tous les 2 coups|+1 HP every other hit'],
+      dash:['Ruée|Dash','+1 charge d’esquive|+1 roll charge'],
       savage:['Sauvage|Savage','+8 % critique|+8% critical chance']
     };
     const hasCharm=id=>wearing('charm')?.charmId===id;
-    function rollCharm(){
-      const ids=Object.keys(charms);
-      return {kind:'charm',charmId:ids[Math.floor(Math.random()*ids.length)],tier:0,ench:0};
-    }
     function markEnemy(u){
       const id=wearing('charm')?.charmId,info=charms[id];
       if(!info?.[2])return;
@@ -8897,22 +8896,15 @@ if (hem && o.vocation === 0) {
         ) < 1.65
       );
     }
-    const sellPrice=a=>a.kind==="charm"?30:8+4*power(a);
-    function stock() {
+    const sellPrice=a=>catalog.sellPrice(a);
+    function stock(){
       const shop=G.merchant;
       if(!shop.goods){
-        shop.potions=1+Math.floor(Math.random()*10);
-        shop.goods=[];
-        const n=6+Math.floor(Math.random()*4);
-        for(let j=0;j<n;j++){
-          const kind=Object.keys(slots)[Math.floor(Math.random()*5)];
-          const maxTier=slots[kind].at(-1).length-1;
-          const tier=Math.min(maxTier,Math.floor(Math.random()*(1+Math.floor(G.depth/3)+(kind==='weapon'?1:0))));
-          const ench=tier===maxTier&&G.depth>6?Math.max(0,Math.floor((G.depth-6)/3)+Math.floor(Math.random()*3)-1):0;
-          shop.goods.push(Math.random()<.08?rollCharm():{kind,tier,ench});
-        }
+        const rolls=catalog.rollShopStock(G.depth);
+        shop.potions=rolls.filter(a=>a.kind==='potion').length;
+        shop.goods=rolls.filter(a=>a.kind!=='potion').map(prepare);
       }
-      return [[14+2*G.depth,0],[14,1],...shop.goods.map((a,i)=>[a.kind==="charm"?70+4*G.depth:18+7*power(a),i+2,a])];
+      return [[catalog.buyPrice({kind:'potion'}),0],[14,1],...shop.goods.map((a,i)=>[catalog.buyPrice(a),i+2,a])];
     }
     function buy(i) {
       if (!nearShop()) return;
@@ -9035,7 +9027,356 @@ if (hem && o.vocation === 0) {
       ["Éclaireur|Scout", "88 PV · arc|88 HP · bow", 88],
       ["Arcaniste|Arcanist", "94 PV · bâton|94 HP · staff", 94],
     ];
+    // Original COQ item tables and rolls from src/items.js and src/game.js.
+    // Scope class and legendary pool to the current expedition, including after resume.
+    const catalog=(()=>{
+      const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1)), GOLD_DROP_MUL=.5;
+      const COL={gold:'#ffd866',potion:'#e45757'};
+      const G={
+        get player(){return {classId:['wanderer','knight','rogue','scout','arcanist'][bag.role]}},
+        get equipped(){return {boots:wearing('boots'),charm:wearing('charm')}},
+        get depth(){return COQ.G.depth},
+        get legendPool(){return bag.legendPool},
+        set legendPool(v){bag.legendPool=v}
+      };
+const WEAPONS = [
+  {name:"dagger",      atk:2}, {name:"short sword", atk:4},
+  {name:"battle axe",  atk:7}, {name:"war hammer",  atk:10},
+];
+// armor-type gear: each "kind" is its own equipment slot with its own tier ladder
+const ARMOR_TIERS = {
+  armor:  [{name:"leather armor", def:1}, {name:"chain mail", def:3}, {name:"plate armor", def:6}],
+  helmet: [{name:"leather cap",   def:1}, {name:"iron helm",  def:2}, {name:"great helm",  def:4}],
+  shield: [{name:"wooden shield", def:1}, {name:"kite shield",def:3}, {name:"tower shield",def:5}],
+  boots:  [{name:"leather boots", def:1}, {name:"chain sabatons", def:2}, {name:"plate greaves", def:3}],
+};
+// Scout: quiver slot (replaces shield) — adds to ranged attack
+const QUIVER_TIERS = [
+  {name:"leather quiver", atk:1}, {name:"iron-tipped quiver", atk:3}, {name:"broadhead quiver", atk:6},
+];
+// Spellblade: wand slot (replaces shield) — adds to spell burst damage
+const WAND_TIERS = [
+  {name:"apprentice wand", atk:2}, {name:"battle wand", atk:5}, {name:"arcane wand", atk:9},
+];
+const GEAR_GLYPH = { weapon:")", armor:"[", helmet:"^", shield:"0", boots:"L", quiver:"]", wand:"/\\" };
+const GEAR_COL   = { weapon:"#9ad0ff", armor:"#c0a060", helmet:"#d0b48a", shield:"#a8b0c0", boots:"#8a6020", quiver:"#c8e87a", wand:"#c77dff" };
+const ARMOR_KINDS = ["armor","helmet","shield","boots"];
+const ALL_SLOTS   = ["weapon","armor","helmet","shield","quiver","wand","boots","charm"];
+const GEAR_SLOTS  = ["weapon","armor","helmet","shield","boots"];   // standard mergeable slots (excludes charms/quiver/wand)
+
+// ---------- charms (5th equipment slot: passive trinkets) ----------
+// found in chests / dropped by bosses / sold by merchants. Each grants a passive.
+const CHARMS = [
+  {id:"venom",   name:"Venom Charm",     desc:"hits apply poison",         glyph:"¤", onHit:{type:"poison",turns:3,amount:2}},
+  {id:"ember",   name:"Ember Charm",     desc:"hits apply burn",           glyph:"¤", onHit:{type:"burn",turns:3,amount:3}},
+  {id:"serrate", name:"Serrated Charm",  desc:"hits cause bleeding",       glyph:"¤", onHit:{type:"bleed",turns:4,amount:2}},
+  {id:"sap",     name:"Sapping Charm",   desc:"hits weaken the enemy",     glyph:"¤", onHit:{type:"weaken",turns:3,amount:2}},
+  {id:"vigor",   name:"Vigor Charm",     desc:"+15 max HP",                stat:{maxhp:15}},
+  {id:"fury",    name:"Fury Charm",      desc:"+3 attack",                 stat:{atk:3}},
+  {id:"guard",   name:"Guard Charm",     desc:"+3 defense",                stat:{def:3}},
+  {id:"swift",   name:"Swift Charm",     desc:"+10% dodge",                stat:{evasion:0.10}},
+  {id:"focus",   name:"Focus Charm",     desc:"+12% accuracy",             stat:{acc:0.12}},
+  {id:"leech",   name:"Leeching Charm",  desc:"+1 HP every other hit",   stat:{hitLeech:1}},
+  {id:"savage",  name:"Savage Charm",    desc:"+8% critical chance",       stat:{critBonus:0.08}},
+  {id:"dash",    name:"Dash Charm",      desc:"+1 dash charge",            dash:1},
+];
+function makeCharm(){ const c=CHARMS[ri(0,CHARMS.length-1)];
+  return {kind:"charm", charmId:c.id, glyph:"¤", col:"#c77dff", name:c.name, value:60}; }
+function charmDef(it){ return CHARMS.find(c=>c.id===it.charmId); }
+// Max dash charges: boots tier (leather 0, chain 1, plate greaves 2),
+// legendary boots 3, plus the Dash Charm's bonus if equipped (doubled by Catalyst).
+function dashMax(){
+  let n=0;
+  const b=G.equipped.boots;
+  if(b) n = b.legendary ? 3 : b.tier;
+  const c=G.equipped.charm, cd=c&&charmDef(c);
+  if(cd && cd.dash) n += cd.dash * ((G.player&&G.player.catalyst) ? 2 : 1);
+  if(G.player && G.player.innateDash) n += G.player.innateDash;   // class-granted dash (Rogue), on top of gear
+  return n;
+}
+
+// ---------- legendary gear (boss drops) ----------
+// 40 unique weapon names + legendary armor pieces; each rolled with a random title + affix
+const LEG_NAMES=[
+  "Doomrender","Soulreaver","Bloodfang","Frostbite","Emberwail","Stormcleaver","Gravecaller","Dreadmaw",
+  "Wyrmsplitter","Starpiercer","Nightedge","Bonewhisper","Venomtalon","Runebrand","Gloomreaper","Thornlash",
+  "Ashbringer","Voidripper","Ironsong","Hollowcry","Skullrender","Mournblade","Cinderfang","Hexedge",
+  "Direclaw","Sablethorn","Grimwail","Ghostpiercer","Duskbane","Wraithmaw","Blightfang","Pyreblade",
+  "Frosthowl","Doomcaller","Soulbiter","Bloodthirst","Shadowrend","Tempestedge","Necrolash","Dragonsbane",
+];
+const LEG_ARMOR_NAMES={
+  armor:  ["Aegis of the Fallen","Carapace of Night","Bulwark Eternal","Scales of the Wyrm","Shroud of Ash"],
+  helmet: ["Crown of Dread","Visage of the Void","Helm of the Damned","Skull of Kings","Gaze of Ruin"],
+  shield: ["Wall of Souls","Bastion of Embers","Ward of the Deep","Bulwark of Bone","Mirror of Gloom"],
+  boots:  ["Treads of the Abyss","Steps of the Void","Windwalker Greaves","Ember Striders","Sabatons of Ruin"],
+};
+const LEG_TITLE=["of the Abyss","of Ruin","the Unbroken","of Embers","of the Pale Moon","the Devourer",
+                 "of Lost Kings","the Merciless","of the Deep","of Nine Sorrows","the Kingslayer","of Cinders"];
+const LEG_AFFIX=[
+  {key:"lifesteal", txt:"heals you on hit",        roll:()=>({lifesteal:ri(1,3)})},
+  {key:"crit",      txt:"chance to strike double", roll:()=>({crit:0.10+ri(0,10)/100})},
+  {key:"acc",       txt:"improves your accuracy",  roll:()=>({acc:0.05+ri(0,10)/100})},
+  {key:"cleave",    txt:"forged for raw carnage",  roll:()=>({})},   // pure-damage flavor
+];
+const LEG_ARMOR_AFFIX=[
+  {key:"thorns",  txt:"reflects damage to attackers", roll:()=>({thorns:ri(2,5)})},
+  {key:"evade",   txt:"helps you slip blows",          roll:()=>({evadeBonus:0.05+ri(0,8)/100})},
+  {key:"ward",    txt:"wrought of impenetrable make",  roll:()=>({})},  // pure-defense flavor
+  {key:"fleet",   txt:"grants unearthly swiftness",    roll:()=>({evadeBonus:0.10+ri(0,5)/100, regen:1})},
+];
+function resetLegendPool(){
+  G.legendPool=LEG_NAMES.slice();
+  for(let i=G.legendPool.length-1;i>0;i--){ const j=ri(0,i); [G.legendPool[i],G.legendPool[j]]=[G.legendPool[j],G.legendPool[i]]; }
+}
+function makeLegendary(d){
+  // 60% legendary weapon, 40% legendary armor piece
+  if(ri(1,100)<=60) return makeLegendaryWeapon(d);
+  return makeLegendaryArmor(d);
+}
+function makeLegendaryWeapon(d){
+  if(!G.legendPool||!G.legendPool.length) resetLegendPool();
+  const baseName=G.legendPool.pop();
+  const title=LEG_TITLE[ri(0,LEG_TITLE.length-1)];
+  const affix=LEG_AFFIX[ri(0,LEG_AFFIX.length-1)];
+  // Scaling bumped from 1.4/depth to 2.2/depth so legendaries stay the obvious best
+  // weapon in their depth band — old scaling was beaten by enchanted regular gear in Act II.
+  const atk=10+Math.round(d*2.2)+ri(0,6);
+  return Object.assign({
+    kind:"weapon", legendary:true, glyph:")", col:"#ffd86b",
+    fixedName:`${baseName} ${title}`, fixedBonus:atk, affixTxt:affix.txt, value:atk*12,
+  }, affix.roll());
+}
+function makeLegendaryArmor(d, kind){
+  if(!kind) kind=ARMOR_KINDS[ri(0,ARMOR_KINDS.length-1)];
+  const names=LEG_ARMOR_NAMES[kind];
+  const baseName=names[ri(0,names.length-1)];
+  const affix=LEG_ARMOR_AFFIX[ri(0,LEG_ARMOR_AFFIX.length-1)];
+  // Same rationale as the legendary weapon — bump 0.7 -> 1.1 to stay ahead of regular armor.
+  const def=4+Math.round(d*1.1)+ri(0,3);
+  return Object.assign({
+    kind, legendary:true, glyph:GEAR_GLYPH[kind], col:"#ffd86b",
+    fixedName:baseName, fixedBonus:def, affixTxt:affix.txt, value:def*14,
+  }, affix.roll());
+}
+
+// ---------- loot rolls ----------
+// what a (non-mimic) chest contains
+function chestLoot(d){
+  const out=[]; const r=ri(1,100);
+  out.push({kind:"gold",glyph:"$",col:COL.gold,name:"gold",value:Math.round(ri(15,30)*d*GOLD_DROP_MUL)});  // always some gold
+  if(r<=4) out.push(makeCharm());                        // 4% a charm (very rare)
+  else if(r<=60) out.push(makeGear(0,0,d+1));            // a slightly better gear piece
+  else out.push({kind:"potion",glyph:"!",col:COL.potion,name:"potion",heal:12});
+  return out;
+}
+
+// a single floor-loot item. Returns null sometimes so not every roll yields gear.
+function rollLoot(x,y,d){
+  const t=ri(1,100);
+  if(t<=8) return {x,y,kind:"potion",glyph:"!",col:COL.potion,name:"potion",heal:12};
+  if(t<=34) return {x,y,kind:"gold",glyph:"$",col:COL.gold,name:"gold",value:Math.round(ri(5,15)*d*GOLD_DROP_MUL)};
+  // remaining ~66% is gear
+  return makeGear(x,y,d);
+}
+// build a normal (non-legendary) gear piece of a random slot.
+// The base tier ladder maxes out early (by ~depth 9), so deeper drops arrive
+// pre-enchanted: the further past the tier ceiling, the more +levels baked in.
+// This is what makes loot keep getting better all the way down to floor 40.
+function makeGear(x,y,d){
+  // Ranged classes get class-appropriate slots (Scout→quiver, Spellblade→wand instead of shield)
+  const cls=G.player&&G.player.classId;
+  let slotPool;
+  if(cls==="scout")      slotPool=["weapon","armor","helmet","quiver","boots"];
+  else if(cls==="spellblade") slotPool=["weapon","armor","helmet","wand","boots"];
+  else                   slotPool=GEAR_SLOTS;
+  const kind = slotPool[ri(0,slotPool.length-1)];
+  const tbl=tierTable(kind);
+  const maxTier = tbl.length-1;
+  const tier=Math.min(maxTier, ri(0, (kind==="weapon"||kind==="quiver"||kind==="wand"?1:0)+(d/3|0)));
+  let ench=0;
+  if(tier>=maxTier && d>6){
+    const baked = Math.floor((d-6)/3);
+    ench = Math.max(0, baked + ri(-1,1));
+  }
+  if(G.player && G.player.scavenger && Math.random()<0.20) ench+=1;
+  return {x,y,kind,glyph:GEAR_GLYPH[kind]||")",col:GEAR_COL[kind]||"#9ad0ff",tier,ench};
+}
+
+// ---------- stats / gear helpers ----------
+function tierTable(kind){
+  if(kind==="quiver") return QUIVER_TIERS;
+  if(kind==="wand")   return WAND_TIERS;
+  return kind==="weapon" ? WEAPONS : ARMOR_TIERS[kind];
+}
+function gearBonus(it){
+  if(it.kind==="charm") return 0;
+  if(it.legendary) return it.fixedBonus;
+  const tbl=tierTable(it.kind);
+  if(it.kind==="weapon"||it.kind==="quiver"||it.kind==="wand") return tbl[it.tier].atk + it.ench*3;
+  return tbl[it.tier].def + it.ench*2;
+}
+function gearName(it){
+  if(it.kind==="charm") return it.name;
+  if(it.legendary) return it.fixedName;
+  if(it.kind==="quiver"){ const base=QUIVER_TIERS[it.tier].name; return it.ench>0?`${base} +${it.ench}`:base; }
+  if(it.kind==="wand")  { const base=WAND_TIERS[it.tier].name;   return it.ench>0?`${base} +${it.ench}`:base; }
+  const cls = G.player && G.player.classId;
+  if(it.kind==="weapon"){
+    const names = CLASS_WEAPON_NAMES[cls];
+    if(names){ const base = names[it.tier]; return it.ench>0 ? `${base} +${it.ench}` : base; }
+  } else if(CLASS_GEAR_NAMES[cls] && CLASS_GEAR_NAMES[cls][it.kind]){
+    const base = CLASS_GEAR_NAMES[cls][it.kind][it.tier];
+    if(base) return it.ench>0 ? `${base} +${it.ench}` : base;
+  }
+  const base = tierTable(it.kind)[it.tier].name;
+  return it.ench>0 ? `${base} +${it.ench}` : base;
+}
+// Same gear tiers/stats, re-flavored per class (Wanderer keeps the default
+// tables). Knight: heavy steel-and-gold arms. Rogue: light blades + stealth kit.
+// Ranged classes: Scout/Arcanist/Pyromancer/Spellblade get theme-appropriate names.
+const CLASS_WEAPON_NAMES = {
+  knight:      ["arming sword",  "longsword",      "flanged mace",    "greatsword"],
+  rogue:       ["shiv",          "dirk",            "rapier",          "assassin's blade"],
+  scout:       ["shortbow",      "longbow",         "war bow",         "elven longbow"],
+  arcanist:    ["wand",          "arcane focus",    "void scepter",    "null scepter"],
+  pyromancer:  ["ember rod",     "fire staff",      "inferno brand",   "pyroclast brand"],
+  spellblade:  ["runed sword",   "spell-etched blade","arcane greatsword","runic greatblade"],
+};
+const CLASS_GEAR_NAMES = {
+  knight: {
+    armor:  ["brigandine",        "scale mail",          "knight's plate"],
+    helmet: ["iron coif",         "barbute",             "great helm"],
+    shield: ["round shield",      "kite shield",         "tower shield"],
+    boots:  ["leather greaves",   "chain sabatons",      "plate greaves"],
+  },
+  rogue: {
+    armor:  ["leather jerkin",    "studded leather",     "shadow cloak"],
+    helmet: ["leather hood",      "studded hood",        "shadow cowl"],
+    shield: ["buckler",           "reinforced buckler",  "spiked buckler"],
+    boots:  ["soft boots",        "leather treads",      "shadow striders"],
+  },
+  scout: {
+    armor:  ["ranger wraps",      "hunter's vest",       "shadow weave"],
+    helmet: ["hunter's cap",      "ranger's hood",       "shadow cowl"],
+    boots:  ["soft boots",        "stalker's boots",     "shadow striders"],
+  },
+  arcanist: {
+    armor:  ["cloth robe",        "spellweave robe",     "void mantle"],
+    helmet: ["apprentice cap",    "arcanist's cowl",     "void hood"],
+    shield: ["focus orb",         "null barrier",        "void ward"],
+    boots:  ["soft shoes",        "spell-sewn boots",    "void treads"],
+  },
+  pyromancer: {
+    armor:  ["singed robes",      "fire-treated leather","ashen vestments"],
+    helmet: ["singed hood",       "fire-treated hood",   "ashen cowl"],
+    shield: ["ember buckler",     "fire-ward shield",    "ashen barrier"],
+    boots:  ["singed boots",      "fire-treated boots",  "ashen striders"],
+  },
+  spellblade: {
+    armor:  ["battlemage leathers","runewoven mail",     "arcane plate"],
+    helmet: ["battlemage visor",  "runewoven hood",      "arcane helm"],
+    boots:  ["battlemage boots",  "runewoven sabatons",  "arcane greaves"],
+  },
+};
+function sellPrice(it){
+  if(it===null) return 0;
+  if(it.kind==="charm") return Math.round((it.value||60)*0.5);
+  if(it.legendary) return Math.round(it.value*0.5);
+  return 8+gearBonus(it)*4;
+}
+function buyPrice(it){
+  if(it.kind==="potion") return 14+G.depth*2;
+  if(it.kind==="charm") return 70+G.depth*4;
+  if(it.legendary) return 1000+G.depth*60+gearBonus(it)*15;   // legendaries are a huge investment (1000+)
+  return 18+gearBonus(it)*7;       // gear costs more than its resale value
+}
+const POTION_PRICE = ()=> 14 + G.depth*2;
+
+// stock is rolled once per merchant (stored on the merchant object so it persists)
+function rollShopStock(d){
+  const stock=[];
+  // 1–10 healing potions (each its own buyable entry)
+  const nPot=ri(1,10);
+  for(let p=0;p<nPot;p++) stock.push({kind:"potion",glyph:"!",col:COL.potion,name:"healing potion",heal:12});
+  // a larger selection of gear, with a small charm chance
+  const n=ri(6,9);
+  for(let k=0;k<n;k++){
+    if(ri(1,100)<=8) stock.push(makeCharm());       // ~8% a charm
+    else stock.push(makeGear(0,0,d));               // a random tiered gear piece
+  }
+  // 5% chance the merchant has a legendary for sale
+  if(ri(1,100)<=5) stock.push(makeLegendary(d));
+  return stock;
+}
+
+      return {gearName,gearBonus,makeGear,makeCharm,CHARMS,makeLegendary,makeLegendaryArmor,makeLegendaryWeapon,chestLoot,rollLoot,sellPrice,buyPrice,rollShopStock,dashMax};
+    })();
+    function prepare(a){
+      if(a.legendary && a.fixedName){
+        a.legend=a.fixedName;
+        a.tier=a.kind==='weapon'?3:2;
+      }
+      if(a.kind==='charm')a.name=catalog.CHARMS.find(c=>c.id===a.charmId).name;
+      a.tier??=0;a.ench??=0;
+      return a;
+    }
+    function gearStat(key){
+      return ['armor','helmet','shield','boots'].reduce((n,k)=>n+(wearing(k)?.[key]||0),0)
+    }
+    function equippedSlots(){
+      const result={...slots,charm:['Charme|Charm']};
+      if(bag.role!==3)delete result.quiver;
+      else if(!bag.items.some(a=>a?.kind==='shield'))delete result.shield;
+      return result
+    }
+    function describe(a){
+      if(a.kind==='charm')return tr(charms[a.charmId][1]);
+      const tags=[];
+      if(a.lifesteal)tags.push('+'+a.lifesteal+tr(' PV par coup| HP per hit'));
+      if(a.thorns)tags.push(tr('Épines +|Thorns +')+a.thorns);
+      if(a.crit)tags.push(tr('Critique|Critical')+' +'+Math.round(a.crit*100)+'%');
+      if(a.acc)tags.push(tr('Précision|Accuracy')+' +'+Math.round(a.acc*100)+'%');
+      if(a.evadeBonus)tags.push(tr('Esquive|Dodge')+' +'+Math.round(a.evadeBonus*100)+'%');
+      if(a.regen)tags.push(tr('Régénération|Regeneration')+' +'+a.regen);
+      if(a.kind==='boots'&&(a.legendary||a.tier))tags.push(tr('Esquive gratuite|Free roll')+' ×'+(a.legendary?3:a.tier));
+      if(a.perk)tags.push(tr({blood:'Vol de vie +2|Life steal +2',ward:'Défense +3 incluse|Defense +3 included',fleet:'Vitesse +12 %|Speed +12%'}[a.perk]));
+      return tags.join(' · ')||tr(a.legend?'Légendaire|Legendary':rarity[Math.min(2,rank(a))]);
+    }
+    function drops(m){
+      const d=G.depth, out=[];
+      if(m.boss){
+        if(m.final||m.act1End||d===20||d===40||Math.random()<.05)out.push(catalog.makeLegendary(d));
+        else {out.push(catalog.makeGear(0,0,d+2));if(Math.random()<.12)out.push(catalog.makeCharm())}
+      }else if(m.elite||m.mimic){
+        const mimic=m.mimic;
+        out.push(Math.random()<(mimic?.12:.06)?catalog.makeLegendary(d):catalog.makeGear(0,0,d+(mimic?1:2)));
+        if(Math.random()<(mimic?.25:.15))out.push(catalog.makeCharm());
+        out.push({kind:'gold',value:Math.round((mimic?20+Math.floor(Math.random()*21):15+Math.floor(Math.random()*16))*d*.5)});
+      }else if(Math.random()<.30)out.push(catalog.rollLoot(0,0,d));
+      return out.map(prepare);
+    }
+    function syncRolls(){
+      const cap=catalog.dashMax()+(bag.role===2?1:0);
+      bag.rolls=Math.min(cap,(bag.rolls??0)+Math.max(0,cap-(bag.lastCap??0)));
+      bag.lastCap=cap;
+      return cap;
+    }
+    function gearTick(dt){
+      const cap=syncRolls();
+      if(bag.rolls<cap){
+        bag.rollTimer=(bag.rollTimer||0)+dt;
+        if(bag.rollTimer>=5){bag.rollTimer-=5;bag.rolls++}
+      }else bag.rollTimer=0;
+      const button=$('[data-a="dodge"]'), label=tr('Esquive|Roll')+(cap?' · '+bag.rolls:'');
+      if(button.textContent!==label)button.textContent=label;
+      const regen=gearStat('regen');
+      if(regen&&!afflictions.poison&&!afflictions.burn){
+        bag.regenTime=(bag.regenTime||0)+dt;
+        if(bag.regenTime>=9){hp=Math.min(limit(),hp+regen);bag.regenTime-=9}
+      }
+    }
     const slots = {
+      quiver:['Carquois|Quiver','Carquois en cuir|Leather quiver','Carquois à pointes de fer|Iron-tipped quiver','Carquois à pointes larges|Broadhead quiver',[1,3,6]],
       weapon: [
         "Arme|Weapon",
         "Dague|Dagger",
@@ -9046,7 +9387,7 @@ if (hem && o.vocation === 0) {
       ],
       armor: [
         "Armure|Armor",
-        "Cuir|Leather",
+        "Armure de cuir|Leather armor",
         "Cotte de mailles|Chain mail",
         "Armure de plates|Plate armor",
         [1, 3, 6],
@@ -9094,6 +9435,7 @@ if (hem && o.vocation === 0) {
       rank = (a) => (a.legend ? 3 : Math.min(3, a.tier + (a.ench > 0 ? 1 : 0)));
     function power(a) {
       if(a?.kind==="charm")return 0;
+      if(a && !a.perk)return catalog.gearBonus(a);
       return a
         ? (a.perk === "ward" ? 3 : 0) +
             slots[a.kind].at(-1)[a.tier] +
@@ -9102,11 +9444,11 @@ if (hem && o.vocation === 0) {
     }
     const attackBonus = () =>
       blade +
-      power(wearing("weapon")) +
+      power(wearing("weapon")) + power(wearing("quiver")) +
       [0, -1, 2, 1, 3][bag.role] +
       2*talent("power")+(hasCharm("fury")?3:0);
     function defense() {
-      return (
+      const base=(
         2*talent("guard")+3*talent("iron")+(hasCharm("guard")?3:0) +
         (bag.role === 1 ? 3 : 0) +
         ["armor", "helmet", "shield", "boots"].reduce(
@@ -9114,6 +9456,7 @@ if (hem && o.vocation === 0) {
           0,
         )
       );
+      return Math.round(base>20?20+(base-20)*.5:base);
     }
     const originalGear = {
       1: {
@@ -9227,7 +9570,8 @@ if (hem && o.vocation === 0) {
       ],
     };
     function itemName(a) {
-      if(a.kind==="charm")return tr(charms[a.charmId][0]);
+      if(a.kind==="charm")return lang==='en'?catalog.CHARMS.find(c=>c.id===a.charmId).name:'Charme · '+tr(charms[a.charmId][0]);
+      if(lang==='en'&&!a.legend){const name=catalog.gearName(a);return name[0].toUpperCase()+name.slice(1)}
       if (a.legend) return a.legend + (a.ench ? " +" + a.ench : "");
       return (
         tr(
@@ -9375,6 +9719,30 @@ if (hem && o.vocation === 0) {
           0,
           z,
         );
+      }
+      if(kind==='charm'){
+        put(new T.TorusGeometry(.154,.023,8,20),gold,0,.08,0);
+        put(new T.OctahedronGeometry(.093),0x9f73ff,0,-.08,0);
+        return;
+      }
+      if(kind==='quiver'){
+        const q=new T.Group();parent.add(q);
+        const tube=(radius,h,c,x,y,z)=>{
+          const obj=part(q,new T.CylinderGeometry(radius,radius*.91,h,10),c,x,y,z,list);
+          return obj;
+        };
+        tube(.119,.61,wood,0,0,0);
+        for(let y of [-.28,-.21,.22,.29])tube(.128,.039,n===2?gold:metal,0,y,0);
+        for(let j=-1;j<=1;j++){
+          const y=.46+.036*j;
+          tube(.012,.37,0xbf9156,j*.056,y,.006);
+          tube(.029,.112,n===2?0xf7bc54:0xc9e0dc,j*.056,y+.136,.006);
+        }
+        if(!loose)q.position.set(-.275,1.39,-.365);
+        q.rotation.z=.36;
+        q.updateMatrix();
+        while(q.children.length){const child=q.children[0];child.applyMatrix4(q.matrix);parent.add(child)}
+        q.removeFromParent();return;
       }
       if (role === 0 && kind === "helmet" && !loose) {
         for (let side of [-1, 1]) {
@@ -10197,6 +10565,10 @@ if (hem && o.vocation === 0) {
         let item = bag.items[bag.worn[kind]];
         if (!item) continue;
         if (kind === "weapon" && r === 3) continue;
+        if(kind==='quiver'){
+          model(joint("j1"),item,r,look);
+          continue;
+        }
         if (kind === "boots") {
           for (let name of ["leftKnee", "rightKnee"])
             model(joint(name), item, r, look);
@@ -10271,15 +10643,9 @@ if (hem && o.vocation === 0) {
         return tr("Potion +1|Potion +1");
       }
       if (!slots[a.kind]&&a.kind!=="charm") return "";
-      const it = {
-          kind: a.kind, charmId:a.charmId,
-          tier: a.tier??0,
-          ench: a.ench || 0,
-          legend: a.legend, legendary:a.legendary,
-          perk: a.perk,
-        },
+      const it=prepare({...a}),
         i = bag.items.push(it) - 1;
-      const auto = !wearing(it.kind);
+      const auto = !wearing(it.kind)&&!(bag.role===3&&it.kind==="shield");
       if (auto) {
         bag.worn[it.kind] = i;
         if(it.charmId==="vigor")hp=Math.min(limit(),hp+15);
@@ -10291,8 +10657,12 @@ if (hem && o.vocation === 0) {
     function seedLoot() {
       ground = [];
       if (duel) return;
-      for (const a of G.items) {
-        if (a.taken || !G.map[a.y]?.[a.x] || G.feats[a.y][a.x]) continue;
+      for(const a of G.items) spawnItem(a);
+    }
+    function spawnItem(a){
+        if(bag.role===3&&a.kind==="shield"&&!a.legend&&!a.legendary)a.kind="quiver";
+        prepare(a);
+        if (a.taken || !G.map[a.y]?.[a.x] || G.feats[a.y][a.x]) return;
         let o = new T.Group();
         terrain.add(o);
         o.position.set(a.x, 0.29, a.y);
@@ -10311,7 +10681,6 @@ if (hem && o.vocation === 0) {
         o.rotation.x = -0.34;
         o.rotation.z = a.kind === "weapon" ? -0.702 : 0;
         ground.push({ a, o });
-      }
     }
     function collect(p, t) {
       for (let { a, o } of ground) {
@@ -10464,7 +10833,7 @@ function skillHUD() {
       ]
         .map(([k, v]) => "<div>" + tr(k) + "<strong>" + v + "</strong></div>")
         .join("");
-      $("#slots").innerHTML = Object.entries({...slots,charm:["Charme|Charm"]})
+      $("#slots").innerHTML = Object.entries(equippedSlots())
         .map(([k, list]) => {
           const a = wearing(k),
             count = bag.items.filter((o) => o && o.kind === k).length;
@@ -10500,29 +10869,21 @@ function skillHUD() {
               '">' +
               itemName(a) +
               "</b><small>" +
-              (a.kind==="charm"?tr(charms[a.charmId][1]):a.perk
-                ? tr(
-                    {
-                      blood: "Vol de vie +2|Life steal +2",
-                      ward: "Défense +3 incluse|Defense +3 included",
-                      fleet: "Vitesse +12 %|Speed +12%",
-                    }[a.perk],
-                  )
-                : tr(rarity[rank(a)])) +
+              describe(a) +
               (a.kind==="charm"?"":" · +" +
               power(a) +
               " " +
-              tr(a.kind === "weapon" ? "attaque|attack" : "défense|defense") +
+              tr(["weapon","quiver"].includes(a.kind) ? "attaque|attack" : "défense|defense") +
               (copies(a)?" · "+tr("Fusion |Merge ")+copies(a)+"/3":"")) +
               (diff ? " (" + (diff > 0 ? "+" : "") + diff + ")" : "") +
               '</small></div><div><button data-equip="' +
               i +
               '" ' +
-              (a === w ? "disabled" : "") +
+              (a === w || (bag.role===3&&a.kind==="shield") ? "disabled" : "") +
               ">" +
-              tr(a === w ? "Équipé|Worn" : "Équiper|Equip") +
+              tr(bag.role===3&&a.kind==="shield"?"Incompatible|Incompatible":a === w ? "Équipé|Worn" : "Équiper|Equip") +
               "</button> " +
-              (a===w&&a.kind==="charm"?"":a === w
+              (a===w&&(a.kind==="charm"||a.legend)?"":a === w
                 ? '<button data-forge="' +
                   i +
                   '" ' +
@@ -10588,7 +10949,7 @@ function skillHUD() {
         focusKind = d.slot;
         $("#invList").scrollTop = 0;
       }
-      if (d.equip != null) {
+      if (d.equip != null && !(bag.role===3&&focusKind==="shield")) {
         bag.worn[focusKind] = Number(d.equip);hp=Math.min(limit(),hp);
         appearance();
       }
@@ -10602,7 +10963,7 @@ function skillHUD() {
       if (d.forge != null) {
         let a = bag.items[d.forge],
           cost = 12 + 8 * a.ench + a.tier * 6;
-        if (bag.gold >= cost && a.ench<99 && a.kind!=="charm") {
+        if (!a.legend && bag.gold >= cost && a.ench<99 && a.kind!=="charm") {
           bag.gold -= cost;
           a.ench++;
           if(!fuse())appearance();
@@ -10670,6 +11031,8 @@ function skillHUD() {
       buff = a.buff || 0;
       requested = false;
       bag = a.bag || fresh();
+      for(const it of bag.items)if(it){prepare(it);if(it.legend&&!it.legendary)it.tier=Math.min(it.tier,slots[it.kind].at(-1).length-1)}
+      if(bag.role===3)delete bag.worn.shield;
       focusKind = "weapon";
       $("#role").value = bag.role;
       duel = false;
@@ -10732,48 +11095,6 @@ function skillHUD() {
         "1 potion|1 potion",
         "25 or|25 gold",
       ],
-    ];
-    const legends = [
-      "Doomrender",
-      "Soulreaver",
-      "Bloodfang",
-      "Frostbite",
-      "Emberwail",
-      "Stormcleaver",
-      "Gravecaller",
-      "Dreadmaw",
-      "Wyrmsplitter",
-      "Starpiercer",
-      "Nightedge",
-      "Bonewhisper",
-      "Venomtalon",
-      "Runebrand",
-      "Gloomreaper",
-      "Thornlash",
-      "Ashbringer",
-      "Voidripper",
-      "Ironsong",
-      "Hollowcry",
-      "Skullrender",
-      "Mournblade",
-      "Cinderfang",
-      "Hexedge",
-      "Direclaw",
-      "Sablethorn",
-      "Grimwail",
-      "Ghostpiercer",
-      "Duskbane",
-      "Wraithmaw",
-      "Blightfang",
-      "Pyreblade",
-      "Frosthowl",
-      "Doomcaller",
-      "Soulbiter",
-      "Bloodthirst",
-      "Shadowrend",
-      "Tempestedge",
-      "Necrolash",
-      "Dragonsbane",
     ];
     function buildQuest(seen) {
       const dirs = [
@@ -10881,16 +11202,7 @@ function skillHUD() {
       showQuest();
       if (tale.found && tale.choice && !tale.claimed) {
         let k = Math.floor(seed * 157) % 3;
-        let a = {
-          kind: ["weapon", "armor", "boots"][k],
-          tier: Math.min(3, 1 + Math.floor(G.depth / 14)),
-          legend: [
-            legends[(G.depth - 1) % legends.length],
-            "Aegis of the Fallen",
-            "Treads of the Abyss",
-          ][k],
-          perk: ["blood", "ward", "fleet"][k],
-        };
+        const a=prepare(k===0?catalog.makeLegendaryWeapon(G.depth):catalog.makeLegendaryArmor(G.depth,k===1?'armor':'boots'));
         tale.claimed = a.legend;
         take(a);
         burst(hero.position, true);
@@ -11330,8 +11642,9 @@ function skillHUD() {
       msg(h ? "FRAPPE LOURDE|Heavy strike" : "ATTAQUE|Strike");
     }
     function dodge() {
-      if (!started || dead || won || dodgeT || block || attackT || !spend(28))
-        return;
+      if (!started || paused || dead || won || dodgeT || block || attackT)return;
+      syncRolls();
+      if(bag.rolls>0)bag.rolls--;else if(!spend(28))return;
       dodgeT = 0.42;
       msg("ESQUIVE|Roll");
     }
@@ -11616,7 +11929,7 @@ function skillHUD() {
       }
       if (
         Math.random() <
-        (bag.role === 2 ? 0.08 : 0) + (.08*talent("evasive")+(hasCharm("swift")?.10:0))
+        (bag.role === 2 ? 0.08 : 0) + gearStat("evadeBonus")+(.08*talent("evasive")+(hasCharm("swift")?.10:0))
       ) {
         msg("Évité|Evaded");
         return;
@@ -11638,6 +11951,10 @@ function skillHUD() {
         0,
         hp - Math.max(1, Math.round((damage * 24) / (24 + defense() + crowd))),
       );
+      if(hp>0&&!u.m.ranged&&!["bolt","fan","mark"].includes(u.plan?.kind)&&gearStat("thorns")&&!u.m.slain){
+        u.m.life=u.hp=Math.max(0,u.hp-gearStat("thorns"));
+        if(!u.hp)defeat(u);
+      }
       if (ailments[status]) {
         afflictions[status] = {
           time: ailments[status][2]-(status==="slow"?0:2*talent("antidote")),
@@ -11757,7 +12074,7 @@ function mend(u,visible,dt){
 function strikeDamage(u,raw){
  const armor=Math.max(0,u.stats.armor-2*talent("pierce"))*(bag.role===4?.5:1)
  const reduced=Math.max(1,Math.round(raw-armor),Math.round(u.max*.03))
- return (reduced+Math.floor(.04*talent("slayer")*u.max))*((bag.role===2&&(buff>0||Math.random()<.1))||(hasCharm("savage")&&Math.random()<.08)?2:1)
+ return (reduced+Math.floor(.04*talent("slayer")*u.max))*((bag.role===2&&buff>0)||Math.random()<Math.min(.5,(bag.role===2?.1:0)+(wearing("weapon")?.crit||0)+(hasCharm("savage")?.08:0))?2:1)
 }
 
 function scheme(u, d) {
@@ -11910,15 +12227,17 @@ function scheme(u, d) {
             u.fall = 0.55;
             warn.visible = false;
             earn(m);
+            if(!duel)for(const item of drops(m)){
+              if(G.depth===40&&m.boss){take(item);continue}
+              const x=Math.round(u.o.position.x),y=Math.round(u.o.position.z);
+              Object.assign(item,{x,y});G.items.push(item);spawnItem(item);
+            }
             hp = Math.min(
               limit(),
               hp + (m.boss ? 35 : 6) + 2*talent("blood"),
             );
             if (m.boss) {
-              if (!duel) {
-                bag.gold += 10 + G.depth;
-                bag.potions++;
-              }
+
               if (duel || G.depth === 40) victory = 0.72;
               else {
                 msg(
@@ -11932,6 +12251,7 @@ function scheme(u, d) {
     function update(dt, t) {
       abilities(dt);
       if (statusTick(dt)) return;
+      gearTick(dt);
       if (victory > 0) {
         victory -= dt;
         if (victory <= 0) return finish(true);
@@ -12048,6 +12368,10 @@ if(!visible&&!u.pending) {
           u.pending ||
           (!ranger() && hit && d < (m.boss ? 2.12 : heavy ? 1.86 : 1.55))
         ) {
+          const accuracy=.9+(wearing('weapon')?.acc||0)+(hasCharm('focus')?.12:0);
+          const landed=Math.random()<Math.min(.99,Math.max(.35,accuracy-(m.evade||0)));
+          if(!landed){u.pending=0;u.hard=false;msg('Raté|Miss')}
+          else {
           let hard = ranger() ? u.hard : heavy;
           toneFX(105, 0.12, 0.084, 39);
           burst(o.position);
@@ -12056,7 +12380,9 @@ if(!visible&&!u.pending) {
  u.next = null;
           u.stun = Math.max(u.stun, m.boss ? 0 : hard ? 0.46 : 0.13);
           if(u.hp)markEnemy(u);
-          hp=Math.min(limit(),hp+talent("leech")+(wearing("weapon")?.perk==="blood"?2:0));
+          bag.hitCount=(bag.hitCount||0)+1;
+          const life=(wearing('weapon')?.lifesteal||0)+(wearing('weapon')?.perk==='blood'?2:0);
+          hp=Math.min(limit(),hp+Math.min(4,talent('leech')+life+(hasCharm('leech')&&bag.hitCount%2===0?1:0)));
           u.pending = 0;
           u.hard = false;
           if (hard && !m.boss) u.wind = 0;
@@ -12066,8 +12392,10 @@ if(!visible&&!u.pending) {
             continue;
           }
         }
+        }
         let walking = attackAI(u, dt, d, dx, dz);
         if (dead) return;
+        if(m.slain)continue;
         o.pose(
           t + m.x,
           walking ? 1 : 0,
@@ -12123,21 +12451,9 @@ if(!visible&&!u.pending) {
         ) {
           l.c.opened = true;
           hp = Math.min(limit(), hp + 25);
-          let coins = Math.round((15 + Math.random() * 15) * G.depth * 0.5);
-          bag.gold += coins;
-          let kind = Object.keys(slots)[Math.floor(Math.random() * 5)];
-          let gift = take(
-            Math.random()<.04?rollCharm():Math.random() < 0.6
-              ? {
-                  kind,
-                  tier: Math.min(
-                    slots[kind].at(-1).length - 1,
-                    Math.floor(G.depth / 4) + 1,
-                  ),
-                  ench: 0,
-                }
-              : { kind: "potion" },
-          );
+          const [money,reward]=catalog.chestLoot(G.depth);
+          const coins=money.value;bag.gold+=coins;
+          const gift=take(reward);
           mapDraw();
           msg(
             "Coffre · " +
