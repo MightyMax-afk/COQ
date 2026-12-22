@@ -2980,24 +2980,17 @@ if (beast) {
    let x=.039+.046*j
    taper(jaw,j%2?hair:coal,t=>[d*x*(1-.406*t),-.173-(.381-.041*j)*t,.36-.047*j+.061*Math.sin(t*PI)-.064*t],t=>.079*(1-t)+.001,7)
   }
-  for(let j=0;j<4;j++){
-   let x=.22+.05*j
-   taper(head,j%2?hair:coal,t=>[d*(x+.188*t),.308-.031*j+.054*Math.sin(4*t)-(.347+.052*j)*t,.114-.049*j-.386*t],t=>.098*(1-t*t)+.002,7)
-  }
-  for(let j=0;j<4;j++){
-   let x=.338+.172*j
-   taper(body,j%2?rust:hair,t=>[d*(x+.124*t),2.114-.061*j+.199*Math.sin(t*PI)-.254*t,-.189-.461*t],t=>.137*(1-t)+.003,7)
+  // Locks frame the cheek and hang in front of the ear.
+  for(let j=0;j<6;j++){
+   let length=[.78,.95,.87,1.04,.91,.74][j]+.03*d
+   let strand=t=>[d*(.155+.038*j+(.256-.018*j)*Math.sin(1.93*t)+.028*Math.sin(8*t+j*.45)),.359-.025*j-length*t*t,.187-.056*j+.082*Math.sin(PI*t)+.18*t*t+.045*Math.sin(6*t+j)]
+   taper(head,[hair,coal,0x432e29,hair,coal,hair][j],strand,t=>.099*(1-t**3)+.002,14)
   }
  }
- for(let j=-3;j<=3;j++){
-  let x=j*.077
-  taper(head,j%2?hair:coal,t=>[x*(1+1.13*t),.256-.018*Math.abs(j)+(.337-.041*Math.abs(j))*Math.sin(t*PI)-.049*t,.131-.824*t],t=>.097*(1-t*t)+.002,10)
+ for(let j=-5;j<=5;j++){
+  let x=.066*j
+  taper(head,j%2?hair:coal,t=>[x*(1+.27*t),.353-.017*Math.abs(j)+.111*Math.sin(PI*t)-.205*t*t,.229-.504*t],t=>.094*(1-t**3)+.002,10)
  }
- for(let j=-4;j<=4;j++){
-  let x=j*.074
-  taper(body,j%2?hair:coal,t=>[x*(1+.48*t),2.206-.028*Math.abs(j)+.251*Math.sin(PI*t)-.226*t,-.023-.916*t],t=>.136*(1-t*t)+.002,9)
- }
- for(let j=-2;j<=2;j++)taper(body,hair,t=>[j*.111*(1+.47*t),2.27-.02*Math.abs(j)+.178*Math.sin(t*PI)-.38*t,-.27-.682*t],t=>.143*(1-t)+.004,8)
  for(let j=0;j<2;j++)arc(head,0xffb45c,t=>[.241+.08*t+.049*j,.276-.31*t,.258+.138*Math.sin(PI*t)-.048*j],.012,9)
  // Weathered belt and overlapping torn hide.
  const hem=joint(body,0,.934,0);tails.push(hem)
@@ -3035,15 +3028,17 @@ if (beast) {
    for(let k=-1;k<=1;k++)oval(el,brass,x+rad*Math.sin(k*.65),y-.04,rad*Math.cos(k*.65),.017,.017,.017,7)
   }
   const hand=joint(el,0,-.566,0);hand.name='trollHand'+d
-  oval(hand,shade,0,-.117,0,.216,.214,.229,16)
+  lathe(hand,skin,0,0,0,[[-.25,.028,.153,0,.026*d],[-.20,.088,.231,0,.027*d],[-.107,.116,.208],[-.025,.132,.156],[.042,.12,.137]],16)
   for(let j=0;j<4;j++){
-   let z=(j-1.5)*.117,y=-.314+.052*Math.abs(j-1)
-   taper(hand,skin,t=>[d*(.121+.041*Math.sin(PI*t)-.056*t),-.068+(y+.068)*t,z*(1+.14*t)],t=>.08-.021*t,7)
-   oval(hand,shade,d*.064,y,z*1.14,.062,.061,.064)
-   taper(hand,0x533722,t=>[d*(.073-.155*t),y-.095*Math.sin(t*2.25),z*1.14],t=>.048*(1-t)+.002,6)
+   const z=(j-1.5)*.111,len=[.206,.262,.289,.252][j],y=-.19+.018*Math.abs(j-2)
+   const p=t=>[d*(.057+.037*Math.sin(PI*t)-.111*t*t),y-len*t,z*(1+.51*t)]
+   taper(hand,skin,p,t=>.056-.017*t+.005*Math.sin(PI*3*t),10)
+   oval(hand,cheek,d*.07,y,z,.053,.057,.055,9)
+   let [x,u,v]=p(1)
+   taper(hand,0x4a3023,t=>[x-d*(.113*t+.014*t*t),u-.052*Math.sin(2.04*t),v+.012*t],t=>.042*(1-t*t)+.001,7)
   }
-  rod(hand,skin,[-.121*d,-.025,.133],[-.202*d,-.196,.145],.093,.057)
-  rod(hand,deep,[-.202*d,-.196,.145],[-.15*d,-.277,.117],.06,.004)
+  taper(hand,skin,t=>[-d*(.048+.189*Math.sin(t*1.63)),-.054-.209*t*t,.102+.144*t],t=>.084-.038*t,10)
+  taper(hand,0x493023,t=>[-d*(.237-.051*t*t),-.262-.103*t,.246-.035*t],t=>.047*(1-t)+.001,7)
  }
  body.scale.set(1.036,1.038,1.02)
 }else 
@@ -8073,7 +8068,7 @@ if (gobRig) {
   let el=trollRig['trollElbow'+d],hand=trollRig['trollHand'+d]
   hands[i].rotation.set(-.116+.336*k+.04*air+(i?-.64*wind+.107*hit:-1.476*wind-.878*hit-.641*swing),i?-.14*wind:-.293*wind+.211*hit,d*(.144+(i?.164*hit:.51*wind+.177*swing)))
   el.rotation.set(-.651-.052*air-(i?.309*wind:.45*wind-.261*hit),0,-d*(.276+.135*wind))
-  hand.rotation.set(.116-.27*wind-.193*swing,.161*d-.433*hit,.134*d)
+  hand.rotation.set(.116-.27*wind-.193*swing,.76*d-.27*hit,.215*d)
   legs[i].rotation.x=.489*k+d*.111*hit-.103*wind
   trollRig['trollKnee'+d].rotation.x=.49*Math.max(0,k)+.16*wind
  }
