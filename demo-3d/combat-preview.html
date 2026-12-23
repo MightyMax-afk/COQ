@@ -6156,46 +6156,45 @@ body.scale.setScalar(.973)
         const staff = joint(body, 0, 1.03, 0.62);
         staff.name = "ashStaff";
         const axis = (x, y = 0, z = 0) => [x, y, z];
-        rod(staff, oak, axis(-0.841), axis(0.841), 0.062, 0.062, 18);
-        for (let j = 0; j < 9; j++) {
-          let a = (tau * j) / 9;
-          tube(
-            staff,
-            j % 3 ? 0x693e22 : 0xb67e48,
-            (t) =>
-              axis(
-                1.54 * t - 0.77,
-                0.061 * Math.cos(a + 0.12 * Math.sin(12 * t + j)),
-                0.061 * Math.sin(a + 0.12 * Math.sin(12 * t + j)),
-              ),
-            0.0036,
-            14,
-          );
+        // Quarterstaff. Continuous grain and turned ends share one rigid bone.
+        const shaftRadius=x=>.045+.012*Math.pow(Math.abs(x)/1.29,1.6);
+        const grainPoint=(x,t,r=shaftRadius(x))=>axis(x,r*Math.cos(t),r*Math.sin(t));
+        const wood=[0x874822,0x905126,0x9b5d2e,0x985729,0x874922,0x7e4322,0x945225,0x975429];
+        for(let i=0;i<24;i++){
+          const rail=(j,k)=>{
+            const x=k*.14-1.26,a=j*tau/24;
+            return grainPoint(x,a+.076*Math.sin(7*x+2*a)+.055*Math.sin(13*x+a));
+          };
+          for(let k=0;k<18;k++){
+            const a=rail(i,k),b=rail(i+1,k),c=rail(i+1,k+1),d=rail(i,k+1);
+            const dye=wood[i%8];
+            tri(staff,dye,a,b,c);tri(staff,dye,a,c,d);
+          }
         }
-        for (let s of [-1, 1]) {
-          rod(
-            staff,
-            0x25222a,
-            axis(s * 0.76),
-            axis(s * 0.858),
-            0.078,
-            0.086,
-            16,
-          );
-          rod(staff, trim, axis(s * 0.756), axis(s * 0.78), 0.078, 0.078, 16);
-          rod(staff, hide, axis(s * 0.331), axis(s * 0.592), 0.067, 0.067, 16);
-          for (let i = 0; i < 6; i++)
-            rod(
-              staff,
-              0x30201b,
-              axis(s * (0.336 + i * 0.048)),
-              axis(s * (0.349 + i * 0.048)),
-              0.071,
-              0.071,
-            );
-          rod(staff, trim, axis(s * 0.059), axis(s * 0.072), 0.072, 0.072);
+        const band=(a,b,r,R,c)=>rod(staff,c,axis(a),axis(b),r,R,16);
+        const bronze=0xcb964e,steel=0x383639;
+        band(-.038,.038,.051,.051,hide);
+        band(-.017,.017,.056,.056,bronze);
+        for(const side of [-1,1]){
+          const ferrule=(a,b,r,R,c)=>band(side*a,side*b,r,R,c);
+          ferrule(.28,.65,.055,.055,0x44251b);
+          for(let k=0;k<10;k++){
+            const x=.28+k*.037;
+            ferrule(x,x+.033,.059,.055,k%3===1?0x653b27:0x54301e);
+          }
+          for(const x of [.267,.65])ferrule(x,x+.016,.059,.059,trim);
+          ferrule(1.065,1.16,.059,.062,hide);
+          for(let k=0;k<4;k++)ferrule(1.073+.021*k,1.086+.021*k,.062,.063,0x74452d);
+          ferrule(1.158,1.18,.063,.067,bronze);
+          ferrule(1.18,1.289,.067,.073,steel);
+          ferrule(1.281,1.3,.076,.076,trim);
+          ferrule(1.3,1.333,.074,.059,steel);
+          ferrule(1.333,1.339,.048,.039,0x87623a);
+          for(let k=0;k<6;k++){
+            const a=k*tau/6;
+            rod(staff,bronze,grainPoint(side*1.218,a,.066),grainPoint(side*1.218,a,.074),.013,.009,6);
+          }
         }
-        rod(staff, 0xe7b858, axis(-0.044), axis(0.044), 0.081, 0.081, 16);
         body.scale.set(0.97, 1.03, 1);
       } else {
         let skin = gob
@@ -8006,7 +8005,7 @@ const ease = T.MathUtils.smoothstep;
             staff.scale.setScalar(active ? 1 : 0.00001);
             if (active) {
               const sweep = ease(f, 0.29, 0.55) * (1 - ease(f, 0.57, 0.97)),
-                swing = strong ? 0.71 : 0.53;
+                swing = strong ? .81 : .65;
               const dip = 0.021 * Math.sin((2 * PI * t) / 2.2);
               b.rotation.y =
                 0.036 * Math.sin(t * 1.68) +
@@ -8021,30 +8020,27 @@ const ease = T.MathUtils.smoothstep;
                 0.115 * kick;
               b.rotation.z = 0.028 * a + 0.111 * (prep - follow);
               staff.position.set(
-                0.041 * a,
-                1.092 +
+                0.041*a-.088*prep+.118*sweep,
+                1.13 +
                   dip +
                   0.13 * run +
-                  0.454 * prep +
+                  0.34 * prep +
                   0.148 * cut +
                   0.436 * guard +
                   0.237 * tuck,
-                0.607 + 0.021 * a + 0.085 * cut - 0.084 * prep - 0.112 * kick,
+                0.611 + .019*a + .048*cut - .036*prep - .056*kick,
               );
               staff.rotation.order = "YXZ";
               staff.rotation.set(
                 0,
-                0.061 * a + 0.222 * prep - 0.286 * cut,
-                0.057 * a +
-                  0.029 * Math.sin(t * 1.84) -
-                  0.48 * prep +
-                  0.24 * sweep +
-                  0.295 * guard,
+                0.055*a - .32*prep + .46*sweep,
+                .132 + .095*a + .022*Math.sin(t*1.84)
+                  - .37*prep - .054*sweep + .21*guard - .12*tuck,
                 "YXZ",
               );
               if (strong && strike > 0) {
-                staff.position.y += 0.189 * prep;
-                staff.rotation.z += 0.33 * sweep - 0.193 * prep;
+                staff.position.y += .124*prep;
+                staff.rotation.z += .221*sweep - .115*prep;
                 b.rotation.x += 0.11 * cut;
               }
               // Limit the shared grip to the reach of both arms, even while moving.
@@ -10978,6 +10974,11 @@ function skillHUD() {
       runSeed = {},
       storageKey = "coq.combat.preview.1";
     try {
+      // Preserve the old front page expedition independently of /combat/.
+      if(location.pathname.split('/').filter(Boolean).at(-1)!=='combat' &&
+         !location.pathname.endsWith('combat-preview.html') &&
+         !location.pathname.endsWith('/combat/index.html') &&
+         localStorage.getItem('coq.expedition.1'))storageKey='coq.expedition.1';
       checkpoint = JSON.parse(localStorage.getItem(storageKey));
     } catch {}
     function saveRun() {
@@ -12859,6 +12860,20 @@ $("#label").textContent = tr(collection[selection][1]);
     level(1);
     choose(0);
     choose(1);
+    const entry=new URLSearchParams(location.search).get('view');
+    const presets=new Map([['knight',2],['eclipse',5],['gnarltooth',0],['goblin',6],
+      ['rat',8],['plague-rat',9],['archer',10],['sniper',11],['orcs',12],
+      ['troll',14],['givre',15],['wanderer',1]]);
+    if(presets.has(entry)){
+      const n=presets.get(entry);
+      if(n===2||n===5||n===0){
+        $('#role').value=String(n===5?4:1);roleText();
+      }
+      choose(n);
+      if(n!==2&&n!==5){
+        browsing=true;$('#intro').style.display='none';$('#gallery').hidden=false;
+      }
+    }
     function loop() {
       requestAnimationFrame(loop);
       let dt = Math.min(clock.getDelta(), 0.05),
