@@ -1096,7 +1096,8 @@ nav button,#back{height:40px;min-width:44px}
       box = new T.BoxGeometry(),
       cone = new T.ConeGeometry(0.5, 1, 7),
       circle = new T.CircleGeometry(0.5, 20),
-      loopGeo = new T.RingGeometry(0.94, 1, 48);
+      loopGeo = new T.RingGeometry(0.94, 1, 48),
+      strikeGeo = new T.RingGeometry(.92,1,36,1,-1.12,2.24);
     function art(id, frame = 0) {
       let rows = SPRITE_LINES[id];
       if (Array.isArray(rows[0])) rows = rows[frame % rows.length];
@@ -8312,7 +8313,11 @@ if (hem && o.vocation === 0) {
           hem.rotation.x = 0.12 + 0.23 * run + 0.115 * Math.sin(t * 5);
           hem.rotation.z = 0.082 * Math.sin(t * 3.7) + k * 0.14;
         }
-        material.emissive.set(shock ? 0x8b170c : 0x050407);
+        if(o.flinch){
+          pivot.rotation.x-=.32*o.flinch;
+          pivot.position.y-=.065*o.flinch;
+        }
+        material.emissive.set(o.flinch>.35 ? 0x902412 : shock ? 0x42120b : 0x050407);
       };
       return o;
     }
@@ -8747,7 +8752,7 @@ if (hem && o.vocation === 0) {
         .filter(
           (u) =>
             !u.m.slain &&
-            u.o.position.distanceTo(p) < 6.65 &&
+            u.o.position.distanceTo(p) < 6.65 && clearPath(p,u.o.position) &&
             los(
               Math.round(p.x),
               Math.round(p.z),
@@ -11362,6 +11367,8 @@ function skillHUD() {
             size = m.boss ? 2.56 : id === "rat" ? 0.77 : 1.29;
           if (m.elite && SPRITE_LINES[id + "_v2"]) id += "_v2";
           let o = actor(id, m.x, m.y, size, m.elite, m.col);
+          o.bodyRadius = m.boss ? .43 : m.name==="rat" ? .2 : /orc|troll/.test(m.name) ? .34 : .28;
+          o.side = (m.x + m.y) % 2 ? -1 : 1;
           const stats=combatStats(m,depth),max=stats.max;
           return {
             m,
@@ -11390,6 +11397,7 @@ function skillHUD() {
             : "";
       lastTile = G.player.x + "," + G.player.y;
       st = 100;
+      hero.guardBlend=hero.impact=0;
       attackT = dodgeT = parry = 0;
       block = false;
       translate();
@@ -11429,6 +11437,7 @@ function skillHUD() {
       st -= n;
       return true;
     }
+    let swingAngle=0,swingReach=1.55;
     function swing(h = false) {
       if (!started || dead || won || attackT || block || dodgeT) return;
       if (ranger() && !targetList().length && !h) {
@@ -11437,6 +11446,13 @@ function skillHUD() {
       }
       if (!spend(h ? 34 : 18)) return;
       if (!ranger()) toneFX(h ? 154 : 225, 0.17, 0.07, 45, 0, "triangle");
+      if(!ranger()){
+        const p=hero.position;
+        const foe=targetList().find(u=>p.distanceTo(u.o.position)<2.15);
+        const q=foe?.o.position;
+        swingAngle=q?Math.atan2(q.z-p.z,q.x-p.x):Math.atan2(facing.z,facing.x);
+        swingReach=(h?1.86:1.55)+[0,.09,-.13][bag.role];
+      }
       heavy = h;
       attackT = h ? 0.65 : 0.4;
       msg(h ? "FRAPPE LOURDE|Heavy strike" : "ATTAQUE|Strike");
@@ -11614,9 +11630,19 @@ function skillHUD() {
         parry = 0.22;
       }
     }
+    // Compare against the old distance so an overlapping spawn can still separate.
+    function crowded(o,x,z,other){
+      const q=other.position,p=o.position;
+      const gap=(o.bodyRadius||.29)+(other.bodyRadius||.29);
+      if(Math.abs(x-q.x)>=gap || Math.abs(z-q.z)>=gap)return false;
+      return (x-q.x)**2+(z-q.z)**2 < Math.min(gap*gap,(p.x-q.x)**2+(p.z-q.z)**2);
+    }
     function move(o, dx, dz) {
       let p = o.position;
+      const x0=p.x,z0=p.z;
       function free(x, z) {
+        if(o!==hero && crowded(o,x,z,hero))return false;
+        for(const v of units)if(!v.m.slain && v.o!==o && crowded(o,x,z,v.o))return false;
         for (let i of [-0.18, 0.18])
           for (let j of [-0.18, 0.18]) {
             let X = Math.round(x + i),
@@ -11625,8 +11651,41 @@ function skillHUD() {
           }
         return true;
       }
-      if (free(p.x + dx, p.z)) p.x += dx;
-      if (free(p.x, p.z + dz)) p.z += dz;
+      const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.09));
+      dx/=steps;dz/=steps;
+      for(let i=0;i<steps;i++){
+        if(dx && free(p.x+dx,p.z))p.x+=dx;
+        if(dz && free(p.x,p.z+dz))p.z+=dz;
+      }
+      return Math.hypot(p.x-x0,p.z-z0);
+    }
+    function approach(u,dx,dz,step,flank=0){
+      const o=u.o,a=Math.atan2(dz,dx);
+      for(const offset of [flank*o.side,1.15*o.side,-1.15*o.side,1.63*o.side,-1.63*o.side]){
+        if(move(o,step*Math.cos(a+offset),step*Math.sin(a+offset))>.00001)return true;
+      }
+      return false;
+    }
+    function clearPath(p,q){
+      const dx=q.x-p.x,dz=q.z-p.z,n=Math.ceil(Math.hypot(dx,dz)*12);
+      for(let i=1;i<n;i++){
+        const x=Math.round(p.x+dx*i/n),z=Math.round(p.z+dz*i/n);
+        if(!G.map[z]?.[x]||G.feats[z]?.[x])return false;
+      }
+      return true;
+    }
+    function inSwing(u,dx,dz,d){
+      return d<=swingReach+(u.m.boss?.36:0) &&
+        -dx*Math.cos(swingAngle)-dz*Math.sin(swingAngle)>=d*Math.cos(1.25) &&
+        clearPath(hero.position,u.o.position);
+    }
+    function connects(u,plan){
+      const p=hero.position,a=u.o.position;
+      if(!clearPath(a,p))return false;
+      if(plan.kind==="mark")return Math.hypot(p.x-u.tx,p.z-u.tz)<=plan.radius;
+      const dx=p.x-a.x,dz=p.z-a.z,d=Math.hypot(dx,dz);
+      return d<=plan.radius && (plan.kind!=="strike" ||
+        dx*Math.cos(u.aim)+dz*Math.sin(u.aim)>=d*Math.cos(1.12));
     }
     function mapDraw() {
       let c = $("#map").getContext("2d");
@@ -11709,6 +11768,7 @@ function skillHUD() {
         hero.impact = 0.57;
         burst(p, true);
         u.stun = 1.1;
+        u.o.flinch=1;
         u.wind = 0;
         u.cd = 0.7;
         u.warn.visible = false;
@@ -11717,7 +11777,9 @@ function skillHUD() {
         return;
       }
       if (block && st >= (gear ? 5 : 10)) {
-        hero.impact = 0.88;
+        hero.impact = .77;
+        burst(p,true);
+        toneFX(410,.115,.054,126);
         st -= gear ? 5 : 10;
         msg("Bloqué|Blocked");
         return;
@@ -11969,14 +12031,15 @@ function scheme(u, d) {
           if (plan.kind === "bolt" || plan.kind === "fan") {
             let n = plan.kind === "bolt" ? 0 : plan.phase ? 2 : 1;
             for (let j = -n; j <= n; j++) missile(u, u.aim + j * 0.31);
-          } else if (Math.hypot(p.x - u.tx, p.z - u.tz) <= plan.radius)
+          } else if (connects(u,plan))
             hurt(u, plan.damage, plan.status);
         }
       } else if (u.stun <= 0 && !u.recoil) {
         let speed=b&&plan.phase?1.6:u.stats.pace;
-        if (d > plan.range) {
-          move(u.o, (dx / d) * speed * dt, (dz / d) * speed * dt);
-          walking = true;
+        if (d > plan.range || !clearPath(a,p)) {
+          const flank = b || d>=3.6 ? 0 :
+            /rat|hound/.test(u.m.name) ? .59 : u.m.name==="goblin" ? .36 : 0;
+          walking=approach(u,dx,dz,speed*dt,flank);
         } else if ((u.cd -= dt) <= 0) {
           u.next = null;
           u.plan = plan;
@@ -11988,15 +12051,16 @@ function scheme(u, d) {
           u.aimDistance = d;
           if (plan.label) msg(plan.label);
         } else if (u.m.ranged && d < 2.35 && d > 0.01) {
-          move(u.o, (-dx / d) * dt, (-dz / d) * dt);
-          walking = true;
+          walking=approach(u,-dx,-dz,dt, .24);
         }
       }
-      turn(u.o, u.wind ? PI / 2 - u.aim : Math.atan2(dx, dz), dt);
+      if(u.stun<=0)turn(u.o, u.wind || u.recoil ? PI / 2 - u.aim : Math.atan2(dx, dz), dt);
       const w = u.warn;
       w.visible = u.wind > 0 && u.stun <= 0;
       if (w.visible) {
         let ranged = ["bolt", "fan"].includes(plan.kind);
+        w.geometry=plan.kind==="strike"?strikeGeo:loopGeo;
+        w.rotation.z=plan.kind==="strike"?-u.aim:0;
         w.material.color.setHex(plan.color);
         w.material.opacity = 0.77 + 0.22 * Math.cos(u.wind * 20);
         if (ranged) {
@@ -12009,7 +12073,8 @@ function scheme(u, d) {
           );
           w.scale.setScalar(0.42);
         } else {
-          w.position.set(u.tx, 0.04, u.tz);
+          if(plan.kind==="mark")w.position.set(u.tx,.04,u.tz);
+          else w.position.set(a.x,.04,a.z);
           w.scale.setScalar(plan.radius);
         }
       }
@@ -12086,13 +12151,19 @@ function scheme(u, d) {
         : (block ? 1.35 : 3.35) *
           (afflictions.slow ? 0.52 : 1) *
           (wearing("boots")?.perk === "fleet" ? 1.12 : 1);
-      move(hero, v.x * dt * speed, v.z * dt * speed);
+      if(attackT&&!ranger())speed*=heavy?.27:.55;
+      if(dodgeT){
+        const curve=x=>x-Math.sin(2*PI*x)/(2*PI);
+        speed*=.42*(curve(dodgeT/.42)-curve(Math.max(0,dodgeT-dt)/.42))/Math.max(dt,.00001);
+      }
+      moving=move(hero,v.x*dt*speed,v.z*dt*speed)>.00001 && !dodgeT;
       walk += dt * (moving ? 13 : 3);
       dodgeT = Math.max(0, dodgeT - dt);
       parry -= dt;
       let old = attackT;
       attackT = Math.max(0, attackT - dt);
-      let cut = heavy ? 0.35 : 0.21,
+      let cut = ranger() ? (heavy ? .35 : .21) :
+        (heavy?.65:.4)*(1-[.52,.55,.47][bag.role]),
         hit = old > cut && attackT <= cut;
       let X = Math.round(p.x),
         Z = Math.round(p.z),
@@ -12137,6 +12208,8 @@ function scheme(u, d) {
           los(X, Z, Math.round(o.position.x), Math.round(o.position.z));
         o.visible = shadow.visible = visible;
         warn.visible = false;
+        u.stun-=dt;
+        o.flinch=Math.max(0,(o.flinch||0)-dt*4.8);
         tickEnemy(u,dt);if(!u.hp){defeat(u);continue;}
         mend(u,visible,dt);
 if(!visible&&!u.pending) {
@@ -12146,7 +12219,7 @@ if(!visible&&!u.pending) {
             let ax = u.lx - o.position.x,
               az = u.lz - o.position.z,
               r = Math.hypot(ax, az);
-            if (r > 0.25) move(o, (ax * dt) / r, (az * dt) / r);
+            if (r > 0.25) approach(u,ax,az,dt);
           }
           continue;
         }
@@ -12157,10 +12230,10 @@ if(!visible&&!u.pending) {
           near = d;
           angle = Math.atan2(dz, -dx);
         }
-        u.stun -= dt;
+
         if (
           u.pending ||
-          (!ranger() && hit && d < (m.boss ? 2.12 : heavy ? 1.86 : 1.55))
+          (!ranger() && hit && inSwing(u,dx,dz,d))
         ) {
           const accuracy=.9+(wearing('weapon')?.acc||0)+(hasCharm('focus')?.12:0);
           const landed=Math.random()<Math.min(.99,Math.max(.35,accuracy-(m.evade||0)));
@@ -12180,12 +12253,22 @@ if(!visible&&!u.pending) {
           u.pending = 0;
           u.hard = false;
           if (hard && !m.boss) u.wind = 0;
-          move(o, (-dx * 0.12) / Math.max(1, d), (-dz * 0.12) / Math.max(1, d));
+          o.flinch=m.boss?.32:hard?1:.62;
+          if(!m.boss){
+            const push=(hard?.24:.09)/Math.max(.01,d);
+            u.pushX=-dx*push;u.pushZ=-dz*push;
+          }
           if (u.hp <= 0) {
             defeat(u);
             continue;
           }
         }
+        }
+        if(Math.abs(u.pushX||0)+Math.abs(u.pushZ||0)>.001){
+          const f=1-Math.exp(-dt*22);
+          move(o,u.pushX*f,u.pushZ*f);
+          u.pushX*=1-f;u.pushZ*=1-f;
+          dx=p.x-o.position.x;dz=p.z-o.position.z;d=Math.hypot(dx,dz);
         }
         let walking = attackAI(u, dt, d, dx, dz);
         if (dead) return;
@@ -12203,7 +12286,9 @@ if(!visible&&!u.pending) {
       }
       if(focus&&!focus.m.boss&&!focus.m.slain&&(!leader||leader.m.slain||distance>=6)
  &&(near<2.4||focus.wind||focus.hp<focus.max||focus.m.elite))$("#boss").textContent=foeLabel(focus)
- if(moving||near<2.15 || attackT || block)
+ if(attackT && !ranger())turn(hero,PI/2-swingAngle,dt);
+      else if(dodgeT)turn(hero,Math.atan2(facing.x,facing.z),dt);
+      else if(moving||near<2.15 || attackT || block)
         turn(
           hero,
           near < (ranger() ? 6.65 : 2.15) && !dodgeT
@@ -12229,9 +12314,15 @@ if(!visible&&!u.pending) {
         0,
         heavy,
       );
-      hero.guard.visible = block;
-      arc.visible = attackT > 0 && !ranger();
-      arc.rotation.z = angle - 1.25 + 2 * (attackT - cut);
+      hero.guard.visible = block || hero.guardBlend>.08;
+      hero.guard.scale.setScalar(.62+.09*hero.impact);
+      hero.guard.material.opacity=hero.guardBlend*(parry>0?1:.6);
+      hero.guard.material.color.setHex(parry>0?0xe4ffff:0x65eaff);
+      const contact=attackT-cut;
+      arc.visible = attackT>0 && !ranger() && Math.abs(contact)<.118;
+      arc.rotation.z = -swingAngle-1.25;
+      arc.scale.setScalar(swingReach/1.15);
+      arc.material.opacity=.86*(1-Math.min(1,Math.abs(contact)/.118));
       for (let a of [hero.shadow, hero.guard, arc])
         a.position.set(p.x, a === arc ? 0.43 : 0.03, p.z);
       for (let l of loot)
@@ -12712,7 +12803,11 @@ $("#label").textContent = tr(collection[selection][1]);
     }
     function fracture(p) {
       let b = softWalls
-        .filter((b) => !b.broken && Math.hypot(b.x - p.x, b.z - p.z) < 1.43)
+        .filter(b=>{
+          const dx=b.x-p.x,dz=b.z-p.z,d=Math.hypot(dx,dz);
+          return !b.broken && d<1.43 && (ranger() ||
+            dx*Math.cos(swingAngle)+dz*Math.sin(swingAngle)>=d*Math.cos(1.25));
+        })
         .sort(
           (a, b) =>
             Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z),
