@@ -993,6 +993,31 @@ nav button,#back{height:40px;min-width:44px}
  #intro #card p{display:none}
  #intro #card{gap:4px}
 }
+#card #tune{grid-column:1/-1;grid-row:6;display:flex;align-items:center;justify-content:space-between;padding:0 12px;color:#efd5ac;background:#241d1a;border:1px solid #957449;font:500 14px system-ui;text-transform:none}
+#card #tune:hover{border-color:#ffe2ae;background:#39291e}
+#card #tune strong{color:#ffcf88}
+#card #duel,#card #start{grid-row:7}
+#card #inspect,#card #reroll{grid-row:8}
+#card #resume{grid-row:9}
+#tuning{width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - var(--T) - var(--B));margin:auto;padding:0;border:1px solid #a18254;border-radius:7px;background:linear-gradient(150deg,#202232,#0c0e18 52%);color:#f9eedb;font:14px/1.35 system-ui;box-shadow:0 12px 60px #000c}
+#tuning[open]{display:flex;flex-direction:column}
+#tuning::backdrop{background:#02050ce6}
+#tuning,#tuning *{touch-action:pan-y}
+#tuneBody{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:17px 19px 12px;scrollbar-width:thin}
+#tuning h2,#tuning h3{color:#ffd79b;font:29px Georgia;margin:0 0 5px}
+#tuning h3{font-size:22px;border-top:1px solid #ad875d63;padding-top:10px;margin:12px 0 6px}
+#tuning small{display:block;font-size:13px;color:#ccc8c1;margin:2px 0 5px}
+#tuning button{padding:5px 2px;font:600 13px system-ui;letter-spacing:0;min-height:42px;text-transform:none;min-width:0}
+#modes{display:grid;grid-template-columns:1fr 1fr 1.1fr 1.45fr;gap:4px;margin:13px 0}
+.tuneField{display:grid;grid-template-columns:1fr auto;align-items:center;margin-top:6px}
+#tuning output{color:#ffce87;font-weight:650;font-variant-numeric:tabular-nums}
+#tuning input{grid-column:1/-1;width:100%;height:30px;appearance:none;margin:0;background:linear-gradient(to right,#e9b16a var(--fill),#414154 var(--fill)) center/100% 4px no-repeat;cursor:pointer}
+#tuning input::-webkit-slider-thumb{appearance:none;background:#ffda9f;width:19px;height:19px;border:3px solid #785329;border-radius:50%;box-shadow:0 1px 5px black}
+#tuning input::-moz-range-thumb{background:#ffda9f;width:16px;height:16px;border:2px solid #785329;border-radius:50%}
+#tuning footer{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;background:#0e101b;border-top:1px solid #4c3a29;padding:11px 16px;flex-shrink:0}
+#tuning #applyTune{background:#f1c383;color:#20160a}
+@media(max-width:365px){#modes{grid-template-columns:1fr 1fr}}
+@media(max-height:730px) and (orientation:portrait){#intro #card p{display:none}}
 </style>
 <div id="intro">
     <div id="card">
@@ -1005,9 +1030,21 @@ nav button,#back{height:40px;min-width:44px}
       <select id="zone" aria-label="Zone"></select
       ><button id="reroll" data-t="Nouveau plan|New layout"></button
       ><br /><button id="inspect" data-t="Galerie 3D|3D Gallery"></button>
+      <button id="tune" aria-haspopup="dialog"></button>
       <button id="start"></button>
     </div>
   </div>
+<dialog id="tuning" aria-labelledby="tuneTitle">
+ <div id="tuneBody">
+ <h2 id="tuneTitle" data-t="Difficulté|Difficulty"></h2>
+ <small data-t="Nouvelle partie uniquement. 100 % correspond à la valeur normale en combat.|New games only. 100% is the normal combat value."></small>
+ <div id="modes"></div>
+ <div id="tuneFields"></div>
+ <small id="odds"></small>
+ <small data-t="Les boss gardent leurs récompenses garanties aux étages 20 et 40.|Boss rewards on floors 20 and 40 are still guaranteed."></small>
+ </div>
+ <footer><button id="cancelTune" data-t="Annuler|Cancel"></button><button id="applyTune" data-t="Appliquer|Apply"></button></footer>
+</dialog>
   <div id="gallery" hidden>
     <button id="back" data-t="Retour|Back"></button>
     <div id="browse">
@@ -9341,14 +9378,14 @@ function rollShopStock(d){
     function drops(m){
       const d=G.depth, out=[];
       if(m.boss){
-        if(m.final||m.act1End||d===20||d===40||Math.random()<.05)out.push(catalog.makeLegendary(d));
+        if(m.final||m.act1End||d===20||d===40||Math.random()<.05*runRules.legend/100)out.push(catalog.makeLegendary(d));
         else {out.push(catalog.makeGear(0,0,d+2));if(Math.random()<.12)out.push(catalog.makeCharm())}
       }else if(m.elite||m.mimic){
         const mimic=m.mimic;
-        out.push(Math.random()<(mimic?.12:.06)?catalog.makeLegendary(d):catalog.makeGear(0,0,d+(mimic?1:2)));
+        out.push(Math.random()<(mimic?.12:.06)*runRules.legend/100?catalog.makeLegendary(d):catalog.makeGear(0,0,d+(mimic?1:2)));
         if(Math.random()<(mimic?.25:.15))out.push(catalog.makeCharm());
         out.push({kind:'gold',value:Math.round((mimic?20+Math.floor(Math.random()*21):15+Math.floor(Math.random()*16))*d*.5)});
-      }else if(Math.random()<.30)out.push(catalog.rollLoot(0,0,d));
+      }else if(Math.random()<runRules.drop/100)out.push(catalog.rollLoot(0,0,d));
       return out.map(prepare);
     }
     function syncRolls(){
@@ -10985,7 +11022,7 @@ function skillHUD() {
       if (duel || dead || won || !started) return;
       saveLevel();
       const snapshot = {
-        bag,
+        rules:runRules,bag,
         cooldown,
         buff,
         levels: G.levels,
@@ -11026,6 +11063,7 @@ function skillHUD() {
       if (!checkpoint) return;
       notice = "";
       let a = JSON.parse(JSON.stringify(checkpoint));
+      runRules=settings(a.rules);
       cooldown = a.cooldown || 0;
       buff = a.buff || 0;
       requested = false;
@@ -11061,8 +11099,16 @@ function skillHUD() {
     }
     function begin(fight) {
       duel = fight;
+      runRules={...nextRules};
       origin = Number($("#zone").value) || 1;
       if (started || G.depth !== origin) level(origin);
+      // The menu has already built this floor. Preserve its map and selected class.
+      for(const u of units){
+        u.stats=combatStats(u.m,G.depth);
+        u.max=u.hp=u.stats.max;
+        u.cd=.7*runRules.delay/100;
+      }
+      if(!fight)adjustPopulation();
       const role = Number($("#role").value);
       if (hero.modelRole !== role) {
         let old = hero;
@@ -11085,6 +11131,57 @@ function skillHUD() {
       seedLoot();
       launch();
       if (!duel && !checkpoint) saveRun();
+    }
+    function makeUnit(m){
+      const depth=G.depth;
+          let id = entSpriteId(m) || "goblin",
+            size = m.boss ? 2.56 : id === "rat" ? 0.77 : 1.29;
+          if (m.elite && SPRITE_LINES[id + "_v2"]) id += "_v2";
+          let o = actor(id, m.x, m.y, size, m.elite, m.col);
+          o.bodyRadius = m.boss ? .43 : m.name==="rat" ? .2 : /orc|troll/.test(m.name) ? .34 : .28;
+          o.side = (m.x + m.y) % 2 ? -1 : 1;
+          const stats=combatStats(m,depth),max=stats.max;
+          return {
+            m,
+            o,
+            max,
+            stats,hp:Math.min(max,m.life??max),
+            cd: .7*runRules.delay/100,
+            wind: 0,
+            stun: 0,
+            shadow: flat(circle, 0, m.x, m.y, size * 0.72, 0.6),
+            warn: flat(loopGeo, 0xff4929, m.x, m.y, 1.18),
+          };
+    }
+    function adjustPopulation(){
+      if(runRules.count===100)return;
+      const pool=units.filter(u=>!u.m.boss&&!u.m.elite&&!u.m.mimic);
+      const target=Math.round(pool.length*runRules.count/100);
+      for(let i=pool.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1));
+        [pool[i],pool[j]]=[pool[j],pool[i]];
+      }
+      if(target<pool.length){
+        const removed=new Set(pool.slice(target).map(u=>u.m));
+        for(const u of pool.slice(target))u.o.visible=u.shadow.visible=u.warn.visible=false;
+        units=units.filter(u=>!removed.has(u.m));
+        G.ents=G.ents.filter(m=>!removed.has(m));
+      }else{
+        // Grow existing packs on connected floor tiles, never on a staircase or a pickup.
+        const occupied=new Set([...G.ents,...G.chests,...G.items].map(e=>e.x+','+e.y));
+        const offsets=[[1,0],[-1,0],[0,1],[0,-1]];
+        let left=target-pool.length;
+        for(let ring=0;ring<4&&left;ring++)for(const {m} of pool){
+          const [dx,dy]=offsets[(ring+m.x+m.y)%4],x=m.x+dx,y=m.y+dy;
+          if(G.map[y]?.[x]!==1||G.feats[y][x]||occupied.has(x+','+y)||
+             Math.hypot(G.player.x-x,G.player.y-y)<4||
+             (G.merchant&&Math.hypot(G.merchant.x-x,G.merchant.y-y)<5))continue;
+          const clone=structuredClone(m);
+          Object.assign(clone,{x,y});
+          occupied.add(x+','+y);G.ents.push(clone);units.push(makeUnit(clone));
+          if(!--left)break;
+        }
+      }
     }
     function level(depth, dir = "new") {
       resetFight();
@@ -11123,6 +11220,7 @@ function skillHUD() {
         hp = 100;
       } else if (dir !== "load") saveLevel();
       G.depth = depth;
+      const newFloor=!G.levels[depth];
       genLevel(dir);
       // Preserve the generated layout, removing only scenery that would cut off a path.
       const reach = () => {
@@ -11360,29 +11458,8 @@ function skillHUD() {
         1,
       );
       arc.geometry.userData.temporary = true;
-      units = G.ents
-        .slice(1)
-        .filter((m) => !m.slain)
-        .map((m) => {
-          let id = entSpriteId(m) || "goblin",
-            size = m.boss ? 2.56 : id === "rat" ? 0.77 : 1.29;
-          if (m.elite && SPRITE_LINES[id + "_v2"]) id += "_v2";
-          let o = actor(id, m.x, m.y, size, m.elite, m.col);
-          o.bodyRadius = m.boss ? .43 : m.name==="rat" ? .2 : /orc|troll/.test(m.name) ? .34 : .28;
-          o.side = (m.x + m.y) % 2 ? -1 : 1;
-          const stats=combatStats(m,depth),max=stats.max;
-          return {
-            m,
-            o,
-            max,
-            stats,hp:Math.min(max,m.life??max),
-            cd: 0.7,
-            wind: 0,
-            stun: 0,
-            shadow: flat(circle, 0, m.x, m.y, size * 0.72, 0.6),
-            warn: flat(loopGeo, 0xff4929, m.x, m.y, 1.18),
-          };
-        });
+      units = G.ents.slice(1).filter(m=>!m.slain).map(makeUnit);
+      if(newFloor && dir!=="new" && !duel)adjustPopulation();
       loot = G.chests
         .filter((c) => !c.opened)
         .map((c) => ({ c, o: chestModel(c) }));
@@ -11551,7 +11628,80 @@ function skillHUD() {
     function title(i) {
       return lang === "fr" ? names[i] : biomeFor(i * 5 + 1).name;
     }
-    function translate() {inputLabels();
+    // The menu draft, next expedition and current save must never share mutable settings.
+    const tuningFields=[
+      ['count','Quantité de créatures|Regular creature count',50,200,25],
+      ['damage','Dégâts ennemis|Enemy damage',50,250,10],
+      ['hp','PV des ennemis|Enemy HP',50,250,10],
+      ['delay','Délai entre attaques|Attack cooldown',40,160,10],
+      ['drop','Butin des créatures ordinaires|Regular enemy drop chance',0,100,5],
+      ['legend','Chances de légendaire|Legendary odds',0,300,25]
+    ];
+    const modes=[
+      ['Facile|Easy',75,70,80,130,45,125],
+      ['Normal|Normal',100,100,100,100,30,100],
+      ['Difficile|Hard',125,140,120,80,25,100],
+      ['Cauchemar|Nightmare',175,180,150,60,15,75]
+    ];
+    function preset(i){
+      return Object.fromEntries(tuningFields.map(([key],j)=>[key,modes[i][j+1]]));
+    }
+    function settings(raw){
+      const result=preset(1);
+      for(const [key,,min,max,step] of tuningFields){
+        const n=raw?.[key];
+        if(Number.isInteger(n)&&n>=min&&n<=max&&(n-min)%step===0)result[key]=n;
+      }
+      return result;
+    }
+    const matchesMode=(cfg,i)=>tuningFields.every(([key],j)=>cfg[key]===modes[i][j+1]);
+    function modeName(cfg){
+      const mode=modes.find((_,i)=>matchesMode(cfg,i));
+      return tr(mode?mode[0]:'Sur mesure|Custom');
+    }
+    let runRules=preset(1),nextRules=preset(1),draft;
+    const prefsKey='coq.difficulty.v1';
+    try{nextRules=settings(JSON.parse(localStorage.getItem(prefsKey)))}catch{}
+    const tuning=$('#tuning');
+    function showMode(){
+      $('#tune').innerHTML='<span>'+tr('Difficulté|Difficulty')+'</span><strong>'+modeName(nextRules)+' &nbsp; ›</strong>';
+    }
+    function paintSettings(){
+      for(const [key] of tuningFields){
+        const slider=$('#cfg-'+key);
+        slider.value=draft[key];
+        slider.style.setProperty('--fill',100*(slider.value-slider.min)/(slider.max-slider.min)+'%');
+        slider.setAttribute('aria-valuetext',key==='legend'?'×'+slider.value/100:slider.value+' %');
+        $('#val-'+key).textContent=key==='legend'?'×'+(slider.value/100).toLocaleString(lang):slider.value+' %';
+      }
+      tuning.querySelectorAll('[data-mode]').forEach((b,i)=>b.setAttribute('aria-pressed',matchesMode(draft,i)));
+      const pct=n=>(n*draft.legend/100).toLocaleString(lang)+' %';
+      $('#odds').textContent=tr('Boss|Bosses')+' '+pct(5)+' · '+tr('Élites|Elites')+' '+pct(6)+' · '+tr('Mimiques|Mimics')+' '+pct(12);
+      $('#tempo').textContent=tr('Délai de base au corps à corps|Base melee recovery')+' · '+(.96*draft.delay/100).toLocaleString(lang,{maximumFractionDigits:2})+' s';
+    }
+    $('#tune').onclick=()=>{
+      draft={...nextRules};
+      $('#modes').innerHTML=modes.map(([name],i)=>'<button type="button" data-mode="'+i+'">'+tr(name)+'</button>').join('');
+      $('#tuneFields').innerHTML=tuningFields.map(([key,label,min,max,step],i)=>
+        (i===4?'<h3>'+tr('Butin|Loot')+'</h3>':'')+
+        '<div class="tuneField"><label for="cfg-'+key+'">'+tr(label)+'</label><output id="val-'+key+'" for="cfg-'+key+'"></output>'+
+        '<input type="range" id="cfg-'+key+'" data-key="'+key+'" min="'+min+'" max="'+max+'" step="'+step+'"></div>'+
+        (key==='delay'?'<small id="tempo"></small>':'')).join('');
+      paintSettings();tuning.showModal();$('#tuneBody').scrollTop=0;
+    };
+    $('#modes').onclick=e=>{
+      if(e.target.dataset.mode!==undefined){draft=preset(+e.target.dataset.mode);paintSettings()}
+    };
+    $('#tuneFields').oninput=e=>{
+      if(e.target.dataset.key){draft[e.target.dataset.key]=+e.target.value;paintSettings()}
+    };
+    $('#applyTune').onclick=()=>{
+      nextRules=settings(draft);
+      try{localStorage.setItem(prefsKey,JSON.stringify(nextRules))}catch{}
+      showMode();tuning.close();
+    };
+    $('#cancelTune').onclick=()=>tuning.close();
+    function translate() {inputLabels();showMode();
       soundText();
       roleText();
       document.documentElement.lang = lang;
@@ -11578,7 +11728,7 @@ function skillHUD() {
       $("#zone").value = bi * 5 + 1;
       $("#resume").hidden = !checkpoint;
       $("#resume").textContent =
-        tr("Reprendre|Resume") + " · " + (checkpoint?.depth || 1);
+        tr("Reprendre|Resume") + " · " + (checkpoint?.depth || 1)+" · "+modeName(settings(checkpoint?.rules));
 
       $("h1").textContent = won
         ? tr("Victoire|Victory")
@@ -11743,7 +11893,7 @@ function skillHUD() {
         a.time -= dt;
         a.tick -= dt;
         if (a.tick <= 0 && damage && !victory) {
-          hp -= damage;
+          hp -= Math.max(1,Math.round(damage*runRules.damage/100));
           a.tick += 1;
           if (hp <= 0) {
             hp = 0;
@@ -11793,6 +11943,7 @@ function skillHUD() {
         return;
       }
       hero.impact=1;
+      damage*=runRules.damage/100;
  const brutal=u.m.eliteCrit>0&&Math.random()<u.m.eliteCrit
  if(u.m.status3D?.sap)damage=Math.max(1,damage-2);
  if(brutal)damage*=2
@@ -11891,7 +12042,7 @@ function combatStats(m,depth){
  const health=Math.max(19,Math.round((17*Math.sqrt(vitality)-12+.84*floor)*(elite?1.8:1)))
  const armor=Math.max(0,(m.def||0)-Math.floor(floor/3))+.12*floor
  return {
-  max:m.boss?205+4*floor:health,
+  max:Math.round((m.boss?205+4*floor:health)*runRules.hp/100),
   damage:Math.round((4+1.55*strength+.27*floor)*(elite?1.6:1)),
   armor:m.boss?0:armor,
   pace:swift?2.18:elite?1.55:1.2,
@@ -12045,7 +12196,7 @@ function scheme(u, d) {
           u.next = null;
           u.plan = plan;
           u.wind = plan.duration;
-          u.cd = (u.m.ranged ? 1.45 : 0.96) * (plan.phase ? 0.72 : 1);
+          u.cd = (u.m.ranged ? 1.45 : 0.96) * (plan.phase ? 0.72 : 1) * runRules.delay/100;
           u.tx = plan.kind === "mark" ? p.x : a.x;
           u.tz = plan.kind === "mark" ? p.z : a.z;
           u.aim = Math.atan2(dz, dx);
