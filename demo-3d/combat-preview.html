@@ -8984,13 +8984,107 @@ if (hem && o.vocation === 0) {
           (a, b) => a.o.position.distanceTo(p) - b.o.position.distanceTo(p),
         );
     }
-    function fire(target, powerShot = false, skill = false) {
-      let pos = hero.position,
-        mag = bag.role === 4;
-      let v = target.o.position.clone().sub(pos);
-      v.y = 0;
-      if (!v.lengthSq()) v.z = 0.01;
-      v.normalize();
+    // Screen coordinates are projected onto the same horizontal plane as the shot.
+    const aimDir=new T.Vector3(0,0,-1),shotDir=aimDir.clone(),skillDir=aimDir.clone();
+    const aimRay=new T.Raycaster(),aimPlane=new T.Plane(new T.Vector3(0,1,0),0);
+    const aimHit=new T.Vector3(),aimScreen=new T.Vector2(),upAxis=new T.Vector3(0,1,0);
+    let aimPointer=null,mousePoint=null,manualHeading=false;
+    const canAim=()=>started&&!paused&&!dead&&!won&&!victory&&ranger();
+    const muzzle=()=>bag.role===4?.78:1.03;
+    function clearAim(){
+      aimPointer=mousePoint=null;
+      manualHeading=false;
+      aimDir.copy(facing);
+      sight.visible=false;
+    }
+    function pointAim(x,y){
+      const rect=renderer.domElement.getBoundingClientRect();
+      aimScreen.set((x-rect.left)*2/rect.width-1,1-(y-rect.top)*2/rect.height);
+      aimPlane.constant=-muzzle();
+      aimRay.setFromCamera(aimScreen,cam);
+      if(!aimRay.ray.intersectPlane(aimPlane,aimHit))return;
+      aimHit.sub(hero.position);aimHit.y=0;
+      if(aimHit.lengthSq()>.007){aimDir.copy(aimHit).normalize();manualHeading=true}
+    }
+    function aimStart(e,action){
+      if(!canAim()||aimPointer)return;
+      mousePoint=null;
+      aimPointer={id:e.pointerId,action,x:e.clientX,y:e.clientY};
+      e.currentTarget.setPointerCapture(e.pointerId);
+      if(action==='field')pointAim(e.clientX,e.clientY);
+    }
+    function aimMove(e){
+      const a=aimPointer;
+      if(!a||a.id!==e.pointerId||!canAim())return;
+      if(a.action==='field')return pointAim(e.clientX,e.clientY);
+      const dx=e.clientX-a.x,dy=e.clientY-a.y;
+      if(Math.hypot(dx,dy)<7)return;
+      // Undo vertical foreshortening before rotating onto the dungeon floor.
+      aimDir.set(dx,0,dy*Math.hypot(12.73,11.2)/11.2).normalize().applyAxisAngle(upAxis,yaw);
+      manualHeading=true;
+    }
+    function aimEnd(e){
+      if(!aimPointer||aimPointer.id!==e.pointerId)return;
+      const action=aimPointer.action;
+      if(e.type==='pointerup')aimMove(e);
+      aimPointer=null;
+      if(e.type!=='pointerup'||!canAim())return;
+      if(action==='skill')invoke();else swing(action==='heavy');
+    }
+    // Walk tile boundaries exactly, including shots parallel to a wall.
+    function shotPath(p,v){
+      let x=Math.round(p.x),z=Math.round(p.z);
+      const sx=Math.sign(v.x),sz=Math.sign(v.z),limit=shotRange();
+      const ax=sx?1/Math.abs(v.x):Infinity,az=sz?1/Math.abs(v.z):Infinity;
+      let tx=sx?(x+sx*.5-p.x)/v.x:Infinity,tz=sz?(z+sz*.5-p.z)/v.z:Infinity;
+      while(Math.min(tx,tz)<=limit){
+        const d=Math.min(tx,tz);
+        if(tx===d){x+=sx;tx+=ax}
+        if(tz===d){z+=sz;tz+=az}
+        if(!G.map[z]?.[x]||G.feats[z]?.[x])return {distance:Math.max(0,d),wallRange:Math.hypot(p.x-x,p.z-z),x,z};
+      }
+      return {distance:limit};
+    }
+    const sight=new T.Group();
+    sight.visible=false;scene.add(sight);
+    function guideMesh(geo,opacity){
+      const m=new T.Mesh(geo,new T.MeshBasicMaterial({transparent:true,opacity,depthWrite:false,side:T.DoubleSide}));
+      m.renderOrder=7;sight.add(m);return m;
+    }
+    const guideLine=guideMesh(box,.88),guideHalo=guideMesh(box,.19);
+    const marker=guideMesh(new T.RingGeometry(.085,.119,24).rotateX(-PI/2),.98);
+    const flanks=[guideMesh(box,.52),guideMesh(box,.52)];
+    const spread=.145;
+    function showAim(){
+      sight.visible=canAim()&&!dodgeT&&!block;
+      if(!sight.visible)return;
+      if(mousePoint&&!aimPointer)pointAim(mousePoint.x,mousePoint.y);
+      const dir=attackT?shotDir:aimDir,p=hero.position;
+      const ray=shotPath(p,dir),length=ray.distance;
+      const color=bag.role===3?0xffda86:0xd1b0ff;
+      function trace(line,v,d,w){
+        const offset=Math.min(.31,d);
+        line.position.set(p.x+v.x*(d+offset)/2,muzzle(),p.z+v.z*(d+offset)/2);
+        line.scale.set(w,.013,Math.max(.001,d-offset));
+        line.rotation.y=Math.atan2(v.x,v.z);
+        line.material.color.setHex(color);
+      }
+      trace(guideLine,dir,length,.024);trace(guideHalo,dir,length,.077);
+      const end=Math.max(.01,length-.025);
+      marker.position.set(p.x+dir.x*end,muzzle(),p.z+dir.z*end);
+      marker.material.color.setHex(ray.x===undefined?color:0xff936e);
+      for(let i=0;i<2;i++){
+        const m=flanks[i];
+        m.visible=bag.role===3&&aimPointer?.action==='skill';
+        if(m.visible){
+          const side=aimDir.clone().applyAxisAngle(upAxis,i?spread:-spread);
+          trace(m,side,shotPath(p,side).distance,.018);
+        }
+      }
+    }
+    function fire(direction, powerShot = false, skill = false, breach = false) {
+      const pos=hero.position,mag=bag.role===4,v=direction.clone();
+      const path=shotPath(pos,v);
       const orb = ammo.pop() || makeOrb();
       orb.material.visible = mag;
       orb.flight.visible = !mag;
@@ -9007,7 +9101,7 @@ if (hem && o.vocation === 0) {
       arrows.push({
         orb,
         v,
-        travel: 0,
+        travel: 0,path,breach,
         mag,
         powerShot,
         damage: Math.round(
@@ -9067,12 +9161,17 @@ if (hem && o.vocation === 0) {
           p = a.orb.position,
           stop = false;
         for (let i = 0; i < 5 && !stop; i++) {
-          let step = (dt * (a.mag ? 8 : 11)) / 5;
+          let step = Math.min(a.path.distance-a.travel,(dt * (a.mag ? 8 : 11)) / 5);
           p.addScaledVector(a.v, step);
           a.travel += step;
           let x = Math.round(p.x),
             z = Math.round(p.z);
-          if (a.travel > 7 || !G.map[z]?.[x] || G.feats[z]?.[x]) {
+          if(a.travel>=a.path.distance && a.path.x!==undefined){
+            if(a.breach)fracture(hero.position,a.path);
+            stop=true;break;
+          }
+          if(a.travel>=a.path.distance)stop=true;
+          if (!G.map[z]?.[x] || G.feats[z]?.[x]) {
             stop = true;
             break;
           }
@@ -10960,6 +11059,7 @@ function skillHUD() {
     function invoke() {
       if (!started || paused || dead || won || victory > 0 || cooldown > 0)
         return;
+      if(ranger())skillDir.copy(aimDir);
       requested = true;
     }
     function abilities(dt) {
@@ -11003,15 +11103,9 @@ function skillHUD() {
           cooldown = 16;
         }
         if (role >= 3) {
-          let foes = targetList();
-          if (!foes.length) {
-            msg("Aucune cible visible|No visible target");
-            return;
-          }
-          if (role === 3)
-            for (let i = 0; i < 3; i++)
-              fire(foes[i % foes.length], false, true);
-          else fire(foes[0], true, false);
+          if(role===3){
+            for(const angle of [-spread,0,spread])fire(skillDir.clone().applyAxisAngle(upAxis,angle),false,true);
+          }else fire(skillDir,true);
           cooldown = role === 4 ? 7 : 10;
         }
         toneFX(155, 0.28, 0.1, 530);
@@ -11023,6 +11117,7 @@ function skillHUD() {
 
     function setBag(on) {
       if (!started || won || dead || victory > 0) return;
+      if(on)clearAim();
       paused = on;
       $("#ui").inert = on;
       $("nav").inert = on;
@@ -11318,6 +11413,7 @@ function skillHUD() {
       seedLoot();
       launch();
       if (!duel && !checkpoint) saveRun();
+      if(ranger())msg(touchUI.matches?"Glisse depuis Attaque et relâche pour tirer|Drag from Attack and release to fire":"Vise à la souris · Clic pour tirer|Aim with the mouse · Click to shoot");
     }
     function makeUnit(m){
       const depth=G.depth;
@@ -11688,10 +11784,8 @@ function skillHUD() {
     let swingAngle=0,swingReach=1.55;
     function swing(h = false) {
       if (!started || dead || won || attackT || block || dodgeT) return;
-      if (ranger() && !targetList().length && !h) {
-        msg("Aucune cible visible|No visible target");
-        return;
-      }
+      if(paused||victory)return;
+      if(ranger())shotDir.copy(aimDir);
       if (!spend(h ? 34 : 18)) return;
       if (!ranger()) toneFX(h ? 154 : 225, 0.17, 0.07, 45, 0, "triangle");
       if(!ranger()){
@@ -11737,8 +11831,10 @@ function skillHUD() {
     };
     renderer.domElement.oncontextmenu = (x) => x.preventDefault();
     renderer.domElement.onpointerdown = (x) => {
-      if (x.pointerType !== "touch" && x.button === 0)
-        swing(keys.ShiftLeft || keys.ShiftRight);
+      if(x.pointerType!=="touch"&&x.button===0){
+        if(canAim()){mousePoint={x:x.clientX,y:x.clientY};pointAim(mousePoint.x,mousePoint.y)}
+        swing(x.shiftKey||keys.ShiftLeft||keys.ShiftRight);
+      }
       if (x.button === 2) defend();
     };
     window.onpointerup = (x) => {
@@ -11748,6 +11844,7 @@ function skillHUD() {
       let a = btn.dataset.a;
       btn.onpointerdown = (x) => {
         x.preventDefault();
+        if(canAim()&&(a==="attack"||a==="heavy"))return aimStart(x,a);
         if (a === "attack") swing();
         if (a === "heavy") swing(true);
         if (a === "dodge") dodge();
@@ -12054,6 +12151,7 @@ function skillHUD() {
       slow: ["Ralenti|Slowed", 0x7ce5ff, 2.5, 0],
     };
     function resetFight() {
+      clearAim();
       arrows = [];
       ammo = [];
       shots = [];
@@ -12485,7 +12583,10 @@ function scheme(u, d) {
           .applyAxisAngle(new T.Vector3(0, 1, 0), yaw)
           .normalize(),
         moving = v.lengthSq() > 0;
-      if (moving && !dodgeT) facing.copy(v);
+      if (moving && !dodgeT){
+        facing.copy(v);
+        if(ranger()&&!manualHeading&&!aimPointer)aimDir.copy(v);
+      }
       if (dodgeT) v.copy(facing);
       let speed = dodgeT
         ? 5.3
@@ -12518,8 +12619,7 @@ function scheme(u, d) {
       fly(dt);
       if (dead) return;
       if (hit && ranger()) {
-        let foe = targetList()[0];
-        if (foe) fire(foe, heavy);
+        fire(shotDir,heavy,false,heavy);
       }
       advanceShots(dt);
       let ready = stage().points ? "yes" : "no";
@@ -12528,7 +12628,7 @@ function scheme(u, d) {
       if (!duel) {
         collect(p, t);
       }
-      if (hit && heavy) fracture(p);
+      if (hit && heavy && !ranger()) fracture(p);
       if (!gear && bonus.visible && bonus.position.distanceTo(p) < 0.68)
         relic();
       let focus=null,near=Infinity,
@@ -12635,10 +12735,14 @@ if(!visible&&!u.pending) {
  &&(near<2.4||focus.wind||focus.hp<focus.max||focus.m.elite))$("#boss").textContent=foeLabel(focus)
  if(attackT && !ranger())turn(hero,PI/2-swingAngle,dt);
       else if(dodgeT)turn(hero,Math.atan2(facing.x,facing.z),dt);
+      else if(ranger()){
+        const dir=attackT?shotDir:aimDir;
+        turn(hero,Math.atan2(dir.x,dir.z),dt);
+      }
       else if(moving||near<2.15 || attackT || block)
         turn(
           hero,
-          near < (ranger() ? shotRange() : 2.15) && !dodgeT
+          near < 2.15 && !dodgeT
             ? angle + PI / 2
             : Math.atan2(facing.x, facing.z),
           dt,
@@ -12766,6 +12870,7 @@ if(!visible&&!u.pending) {
       if (started) saveRun();
     });
     window.onblur = () => {
+      clearAim();touches.clear();
       keys = {};
       block = false;
       padend();
@@ -12928,6 +13033,9 @@ if(!visible&&!u.pending) {
       }
     });
     renderer.domElement.onpointermove = (e) => {
+      if(e.pointerType==="mouse"&&canAim()&&!aimPointer){
+        mousePoint={x:e.clientX,y:e.clientY};pointAim(mousePoint.x,mousePoint.y)
+      }
       if (drag != null) {
         spin += (e.clientX - drag) * 0.013;
         drag = e.clientX;
@@ -13058,6 +13166,8 @@ $("#label").textContent = tr(collection[selection][1]);
     }
     canvas.addEventListener("pointerdown", (e) => {
       if (e.pointerType === "touch" && started) {
+        if(touches.size===0)aimStart(e,'field');
+        else if(aimPointer?.action==='field')aimPointer=null;
         touches.set(e.pointerId, e);
         canvas.setPointerCapture(e.pointerId);
         pointers();
@@ -13154,11 +13264,12 @@ $("#label").textContent = tr(collection[selection][1]);
       }
       if (changed) wallMesh.instanceMatrix.needsUpdate = true;
     }
-    function fracture(p) {
+    function fracture(p,impact) {
       let b = softWalls
         .filter(b=>{
           const dx=b.x-p.x,dz=b.z-p.z,d=Math.hypot(dx,dz);
-          return !b.broken && d<1.43 && (ranger() ||
+          if(impact)return !b.broken&&impact.wallRange<1.43&&b.x===impact.x&&b.z===impact.z;
+          return !b.broken && d<1.43 && (
             dx*Math.cos(swingAngle)+dz*Math.sin(swingAngle)>=d*Math.cos(1.25));
         })
         .sort(
@@ -13199,7 +13310,10 @@ $("#label").textContent = tr(collection[selection][1]);
       $("#ui").classList.remove("camOpen"),
     );
     initJournal();
-    $("#skill").onclick = invoke;
+    $("#skill").onclick = e=>{if(!ranger()||e.detail===0)invoke()};
+    $("#skill").onpointerdown=e=>{if(canAim())aimStart(e,"skill")};
+    window.addEventListener("pointermove",aimMove,true);
+    for(const ev of ["pointerup","pointercancel","lostpointercapture"])window.addEventListener(ev,aimEnd,true);
     $("#role").onchange = () => {
       roleText();
       choose(1 + Number($("#role").value));
@@ -13298,6 +13412,7 @@ $("#label").textContent = tr(collection[selection][1]);
         z + 12.73 * Math.cos(yaw),
       );
       cam.lookAt(x, 0.46, z);
+      cam.updateMatrixWorld();showAim();
       renderer.render(scene, cam);
     }
     loop();
