@@ -8995,7 +8995,7 @@ if (hem && o.vocation === 0) {
       aimPointer=mousePoint=null;
       manualHeading=false;
       aimDir.copy(facing);
-      sight.visible=false;
+      sight.visible=false;edge.hidden=true;
     }
     function pointAim(x,y){
       const rect=renderer.domElement.getBoundingClientRect();
@@ -9016,11 +9016,15 @@ if (hem && o.vocation === 0) {
     function aimMove(e){
       const a=aimPointer;
       if(!a||a.id!==e.pointerId||!canAim())return;
+      a.lastX=e.clientX;a.lastY=e.clientY;
       if(a.action==='field')return pointAim(e.clientX,e.clientY);
       const dx=e.clientX-a.x,dy=e.clientY-a.y;
       if(Math.hypot(dx,dy)<7)return;
-      // Undo vertical foreshortening before rotating onto the dungeon floor.
-      aimDir.set(dx,0,dy*Math.hypot(12.73,11.2)/11.2).normalize().applyAxisAngle(upAxis,yaw);
+      // Unproject the drag through the active orthographic camera, including zoom and yaw.
+      const r=renderer.domElement.getBoundingClientRect();
+      aimHit.set(0,0,0).unproject(cam);
+      aimDir.set(2*dx/r.width,-2*dy/r.height,0).unproject(cam).sub(aimHit);
+      aimDir.addScaledVector(cam.getWorldDirection(aimHit),-aimDir.y/aimHit.y).normalize();
       manualHeading=true;
     }
     function aimEnd(e){
@@ -9055,9 +9059,46 @@ if (hem && o.vocation === 0) {
     const marker=guideMesh(new T.RingGeometry(.085,.119,24).rotateX(-PI/2),.98);
     const flanks=[guideMesh(box,.52),guideMesh(box,.52)];
     const spread=.145;
+    // A chevron means the true endpoint continues behind the HUD or past the viewport.
+    const edge=document.createElement('div'),fromScreen=new T.Vector3(),toScreen=new T.Vector3();
+    edge.id='aimEdge';edge.hidden=true;edge.setAttribute('aria-hidden','true');
+    edge.style.cssText='position:fixed;left:0;top:0;width:18px;height:18px;pointer-events:none;filter:drop-shadow(0 1px 2px #000)';
+    edge.innerHTML='<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3L13 9L6 15"/></svg>';
+    document.getElementById('ui').appendChild(edge);
+    const aimObstacles=['pad','actions','skill','stats','map','menu','openPack','boss','lens','camSwitch','condition'].map(id=>document.getElementById(id));
+    function updateEdge(p,blocked){
+      const r=renderer.domElement.getBoundingClientRect(),w=r.width/2,h=r.height/2;
+      fromScreen.set(p.x,muzzle(),p.z).project(cam);
+      toScreen.copy(marker.position).project(cam);
+      const x=r.left+(1+fromScreen.x)*w,y=r.top+(1-fromScreen.y)*h;
+      const dx=(toScreen.x-fromScreen.x)*w,dy=(fromScreen.y-toScreen.y)*h;
+      const margin=16;
+      let t=Math.min(dx?(dx>0?r.right-margin-x:r.left+margin-x)/dx:Infinity,
+                     dy?(dy>0?r.bottom-margin-y:r.top+margin-y)/dy:Infinity);
+      for(const el of aimObstacles){
+        const b=el.getBoundingClientRect();
+        if(!b.width||!b.height)continue;
+        if(!dx&&(x<b.left-margin||x>b.right+margin))continue;
+        if(!dy&&(y<b.top-margin||y>b.bottom+margin))continue;
+        const u=dx?((dx>0?b.left-margin:b.right+margin)-x)/dx:-Infinity;
+        const v=dy?((dy>0?b.top-margin:b.bottom+margin)-y)/dy:-Infinity;
+        const exitX=dx?((dx>0?b.right+margin:b.left-margin)-x)/dx:Infinity;
+        const exitY=dy?((dy>0?b.bottom+margin:b.top-margin)-y)/dy:Infinity;
+        const entry=Math.max(u,v);
+        if(entry>0&&entry<=Math.min(exitX,exitY))t=Math.min(t,entry);
+      }
+      edge.hidden=!(t>0&&t<1&&t*Math.hypot(dx,dy)>28);
+      if(edge.hidden)return;
+      edge.style.color=blocked?'#ff936e':bag.role===3?'#ffda86':'#d1b0ff';
+      edge.style.transform='translate('+(x+dx*t-9)+'px,'+(y+dy*t-9)+'px) rotate('+Math.atan2(dy,dx)+'rad)';
+    }
     function showAim(){
       sight.visible=canAim()&&!dodgeT&&!block;
-      if(!sight.visible)return;
+      if(!sight.visible){edge.hidden=true;return}
+      if(aimPointer){
+        const a=aimPointer;
+        aimMove({pointerId:a.id,clientX:a.lastX??a.x,clientY:a.lastY??a.y});
+      }
       if(mousePoint&&!aimPointer)pointAim(mousePoint.x,mousePoint.y);
       const dir=attackT?shotDir:aimDir,p=hero.position;
       const ray=shotPath(p,dir),length=ray.distance;
@@ -9073,6 +9114,7 @@ if (hem && o.vocation === 0) {
       const end=Math.max(.01,length-.025);
       marker.position.set(p.x+dir.x*end,muzzle(),p.z+dir.z*end);
       marker.material.color.setHex(ray.x===undefined?color:0xff936e);
+      updateEdge(p,ray.x!==undefined);
       for(let i=0;i<2;i++){
         const m=flanks[i];
         m.visible=bag.role===3&&aimPointer?.action==='skill';
